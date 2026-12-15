@@ -1,0 +1,68 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00010010111/laws.yaml:
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00010010111/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010010111/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010010111/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010010111/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010010111/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00010010111/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      0 |      0 |       0 |    0 |      19 | 1.11 |  1.10 |  0.43 |  0.28 | 0.016 |        0 |  28055 |  17228 |      0
+   2 |  64 |      6 |      2 |       0 |    0 |      16 | 1.10 |  1.09 |  0.43 |  0.27 | 0.006 |        0 |  45460 |  35023 |     51
+   3 |  62 |      2 |      4 |       1 |    1 |      15 | 1.09 |  1.07 |  0.42 |  0.27 | 0.005 |        0 |  63798 |  54245 |     51
+   4 |  66 |      6 |      2 |       0 |    1 |      17 | 0.87 |  0.89 |  0.34 |  0.22 | 0.005 |        0 |  79802 |  71529 |     24
+   5 |  66 |      6 |      6 |       3 |    1 |      19 | 0.69 |  0.69 |  0.27 |  0.17 | 0.004 |        0 |  93633 |  86883 |     76
+   6 |  63 |      7 |     10 |       7 |    0 |      15 | 0.68 |  0.68 |  0.27 |  0.17 | 0.003 |        0 | 105207 | 100278 |    111
+   7 |  61 |      1 |      3 |       2 |    0 |      10 | 0.65 |  0.65 |  0.25 |  0.16 | 0.003 |        0 | 116833 | 114025 |    113
+   8 |  61 |      6 |      6 |       4 |    0 |      19 | 0.67 |  0.66 |  0.26 |  0.17 | 0.003 |        0 | 127936 | 127370 |    153
+   9 |  58 |      3 |      6 |       2 |    0 |      18 | 0.51 |  0.50 |  0.20 |  0.13 | 0.003 |        0 | 136345 | 138294 |    139
+  10 |  53 |      3 |      8 |       7 |    0 |       9 | 0.53 |  0.52 |  0.20 |  0.13 | 0.003 |        0 | 143724 | 148378 |    167
+  11 |  53 |      3 |      3 |       2 |    0 |      11 | 0.53 |  0.53 |  0.21 |  0.13 | 0.003 |        0 | 151659 | 159300 |     97
+  12 |  50 |      1 |      4 |       0 |    0 |      15 | 0.53 |  0.53 |  0.21 |  0.13 | 0.003 |        0 | 158809 | 169629 |    182
+  13 |  46 |      2 |      6 |       3 |    1 |      14 | 0.54 |  0.53 |  0.21 |  0.13 | 0.003 |        0 | 165296 | 179501 |    110
+  14 |  44 |      1 |      3 |       1 |    0 |       8 | 0.54 |  0.55 |  0.22 |  0.14 | 0.003 |        0 | 171457 | 189186 |    162
+  15 |  45 |      2 |      1 |       0 |    0 |      14 | 0.52 |  0.51 |  0.21 |  0.13 | 0.003 |        0 | 177809 | 199276 |    149
+  16 |  44 |      2 |      3 |       3 |    0 |      13 | 0.51 |  0.51 |  0.21 |  0.13 | 0.050 |        0 | 183741 | 209050 |    248
+  17 |  32 |      0 |     12 |      11 |    0 |       7 | 0.53 |  0.53 |  0.21 |  0.13 | 0.005 |        0 | 188195 | 217696 |    139
+  18 |  32 |      0 |      0 |       0 |    0 |      11 | 0.55 |  0.51 |  0.21 |  0.14 | 0.003 |        0 | 192358 | 226130 |    161
+  19 |  29 |      1 |      4 |       2 |    0 |      13 | 0.64 |  0.53 |  0.24 |  0.16 | 0.049 |        0 | 196151 | 234300 |    276
+  20 |  12 |      0 |     17 |      16 |    0 |       6 | 1.84 |  0.82 |  1.88 |  0.72 | 0.042 |        0 | 200961 | 242086 |   1543
+  21 |   9 |      0 |      3 |       2 |    0 |       7 | 191.85 |  1.08 |  1.32 |  0.72 | 4.037 |        0 | 238360 | 246950 |  39076
+
+The nation has died out on day 7887.
+
+Companies at the end:
+  well       0 workers, wage 5879.46, price 3.528 per L, stock 0 L of water, money 1405, debt 1177
+  salt works 0 workers, wage 2.88, price 2.523 per kg, stock 32 kg of salt, money 104, debt 0
+  farm       0 workers, wage 2.95, price 0.735 per kg, stock 13430 kg of wheat, money 4163, debt 0
+  mill A     0 workers, wage 1.48, price 1.321 per kg, stock 112 kg of flour, money 2221, debt 0
+  mill B     0 workers, wage 10782.93, price 34.287 per kg, stock 12 kg of flour, money 0, debt 186539
+  bakery A   0 workers, wage 1.48, price 1.465 per piece, stock 0 piece of bread, money 92353, debt 0
+  bakery B   0 workers, wage 2.82, price 1.482 per piece, stock 0 piece of bread, money 90180, debt 0
+  woodcutter 0 workers, wage 11298.86, price 27.117 per kg, stock 8000 kg of logs, money 3142, debt 332338
+  sawmill    0 workers, wage 1.45, price 33.584 per kg, stock 26525 kg of firewood, money 15663, debt 0
+  bank       0 workers, wage 5649.74, lends at 5.0 % a year, owes the central bank 709798, money 14
+Money: 11000.00 at the start, 905463.16 at the end (958480.16 lent by the central bank, 64016.99 paid back to it)
+Debts at the end: State 247238, companies 520053 to the bank
+Bankruptcies: 12 (debts wiped out: 1288)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  contrat de travail                      -
+  TVA                                 19050
+  allocations familiales              81054
+  allocation chômage                 123928
+  revenu universel                    37556
+
+Log: 263 lines in logs/grid_search/20261214_104153/runs/00010010111/seed_7/log_laws_7.csv

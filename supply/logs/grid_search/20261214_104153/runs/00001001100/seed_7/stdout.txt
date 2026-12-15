@@ -1,0 +1,49 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001001100/laws.yaml:
+  - impôt sur le revenu
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001001100/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001001100/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  44 |      0 |     16 |      15 |    0 |      13 | 0.77 |  0.78 |  0.30 |  0.19 | 0.015 |        0 |  19450 |   8527 |      0
+   2 |  37 |      3 |     10 |       9 |    0 |       9 | 0.63 |  0.63 |  0.25 |  0.16 | 0.003 |        0 |  25353 |  14626 |      0
+   3 |  33 |      0 |      4 |       4 |    0 |       9 | 0.70 |  0.69 |  0.27 |  0.17 | 0.003 |        0 |  30251 |  19830 |     30
+   4 |  25 |      0 |      8 |       7 |    0 |      11 | 0.73 |  0.73 |  0.29 |  0.18 | 0.003 |        0 |  34323 |  24219 |    155
+   5 |  20 |      0 |      5 |       4 |    1 |       9 | 0.95 |  0.95 |  0.64 |  0.24 | 0.004 |        0 |  37792 |  28185 |    165
+   6 |  15 |      0 |      5 |       3 |    0 |       9 | 1.11 |  1.12 |  0.42 |  0.28 | 0.005 |        0 |  39809 |  30594 |    226
+   7 |  14 |      1 |      2 |       2 |    0 |       8 | 0.98 |  0.99 |  0.38 |  0.25 | 0.005 |        0 |  41490 |  32879 |    254
+   8 |  13 |      0 |      1 |       1 |    0 |       9 | 1.65 |  1.63 |  0.64 |  0.41 | 0.011 |        0 |  43286 |  34875 |    552
+
+The nation has died out on day 3180.
+
+Companies at the end:
+  well       0 workers, wage 1.95, price 0.697 per L, stock 628 L of water, money 7, debt 23
+  salt works 0 workers, wage 1.91, price 19.825 per kg, stock 5 kg of salt, money 19, debt 19
+  farm       0 workers, wage 1.95, price 0.486 per kg, stock 7570 kg of wheat, money 3730, debt 0
+  mill A     0 workers, wage 1.95, price 1.327 per kg, stock 0 kg of flour, money 0, debt 252
+  mill B     0 workers, wage 1.95, price 0.745 per kg, stock 0 kg of flour, money 0, debt 337
+  bakery A   0 workers, wage 1.91, price 1.971 per piece, stock 0 piece of bread, money 22176, debt 0
+  bakery B   0 workers, wage 1.91, price 1.862 per piece, stock 0 piece of bread, money 19210, debt 0
+  woodcutter 0 workers, wage 1.95, price 0.005 per kg, stock 8500 kg of logs, money 1, debt 120
+  sawmill    0 workers, wage 1.95, price 0.009 per kg, stock 25975 kg of firewood, money 0, debt 333
+  bank       0 workers, wage 1.91, lends at 5.0 % a year, owes the central bank 1204, money 1
+Money: 11000.00 at the start, 45210.87 at the end (37854.09 lent by the central bank, 3643.23 paid back to it)
+Debts at the end: State 36260, companies 1085 to the bank
+Bankruptcies: 2 (debts wiped out: 281)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                  5689
+  aide alimentaire                    30963
+  allocations familiales               7669
+
+Log: 107 lines in logs/grid_search/20261214_104153/runs/00001001100/seed_7/log_laws_7.csv

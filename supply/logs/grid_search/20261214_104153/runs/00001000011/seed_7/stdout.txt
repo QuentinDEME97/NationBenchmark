@@ -1,0 +1,50 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001000011/laws.yaml:
+  - impôt sur le revenu
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001000011/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  46 |      0 |     14 |      13 |    0 |      13 | 1.06 |  1.06 |  0.41 |  0.26 | 0.015 |        0 |  25466 |  14614 |      0
+   2 |  36 |      5 |     15 |      13 |    0 |      12 | 1.20 |  1.20 |  0.47 |  0.30 | 0.005 |        0 |  36779 |  26208 |     58
+   3 |  20 |      3 |     19 |      19 |    0 |      10 | 1.52 |  1.48 |  0.58 |  0.38 | 0.006 |        0 |  44074 |  33670 |    472
+   4 |  12 |      2 |     10 |       9 |    0 |       8 | 2.02 |  2.05 |  0.79 |  0.50 | 0.009 |        0 |  46546 |  36840 |    453
+   5 |   9 |      0 |      3 |       3 |    0 |       8 | 2.31 |  2.05 |  3.51 |  0.57 | 0.027 |        0 |  47418 |  38193 |    690
+   6 |   9 |      0 |      0 |       0 |    0 |       9 | 7.52 |  2.02 |  1.10 |  0.57 | 0.185 |        0 |  51746 |  38740 |   3825
+   7 |   9 |      1 |      1 |       0 |    0 |       7 | 13.96 |  2.48 |  1.02 |  0.62 | 9.519 |        0 |  71466 |  39265 |  20045
+   8 |   9 |      1 |      1 |       0 |    1 |       8 | 121.95 |  3.32 |  6.38 |  0.82 | 1.154 |     2142 | 124021 |  39265 |  56366
+   9 |   9 |      0 |      0 |       0 |    0 |       8 | 2098.99 | 62.20 | 116.32 | 15.13 | 16.871 |    38936 | 1624380 |  39265 | 1266810
+
+The nation has died out on day 3373.
+
+Companies at the end:
+  well       0 workers, wage 183.40, price 73.639 per L, stock 1141 L of water, money 0, debt 941
+  salt works 0 workers, wage 190.81, price 2293.649 per kg, stock 83 kg of salt, money 0, debt 958
+  farm       0 workers, wage 187.07, price 46.645 per kg, stock 6125 kg of wheat, money 1594, debt 0
+  mill A     0 workers, wage 10999.88, price 299.144 per kg, stock 62 kg of flour, money 9556, debt 647052
+  mill B     0 workers, wage 11219.88, price 298.972 per kg, stock 278 kg of flour, money 0, debt 654026
+  bakery A   0 workers, wage 183.40, price 159.285 per piece, stock 0 piece of bread, money 1558, debt 0
+  bakery B   0 workers, wage 10882.85, price 302.614 per piece, stock 0 piece of bread, money 7, debt 620268
+  woodcutter 0 workers, wage 11074.48, price 26.579 per kg, stock 3500 kg of logs, money 2699, debt 651440
+  sawmill    0 workers, wage 190.81, price 33.156 per kg, stock 1840 kg of firewood, money 166103, debt 38026
+  bank       0 workers, wage 11219.88, lends at 5.0 % a year, owes the central bank 3225373, money 8169
+Money: 11000.00 at the start, 3254746.68 at the end (3284051.23 lent by the central bank, 40304.55 paid back to it)
+Debts at the end: State 39265, companies 2612710 to the bank
+Bankruptcies: 1 (debts wiped out: 7838)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                689672
+  allocation chômage                  54091
+  revenu universel                   685790
+
+Log: 113 lines in logs/grid_search/20261214_104153/runs/00001000011/seed_7/log_laws_7.csv

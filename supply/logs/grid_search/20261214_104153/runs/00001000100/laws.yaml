@@ -1,0 +1,16 @@
+# Grid search, combinaison 00001000100 (généré depuis laws/grid_search/laws.yaml)
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+

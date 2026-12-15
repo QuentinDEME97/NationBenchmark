@@ -1,0 +1,54 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10011000110/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10011000110/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011000110/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011000110/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011000110/seed_23/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011000110/seed_23/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10011000110/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  50 |      1 |     11 |       9 |    0 |      18 | 1.05 |  1.06 |  0.41 |  0.26 | 0.016 |        0 |  26505 |  15671 |      0
+   2 |  43 |      0 |      7 |       6 |    0 |       9 | 1.12 |  1.11 |  0.43 |  0.28 | 0.005 |        0 |  37562 |  26968 |    110
+   3 |  43 |      4 |      4 |       4 |    0 |      10 | 1.09 |  1.07 |  0.42 |  0.27 | 0.005 |        0 |  49336 |  39111 |    404
+   4 |  39 |      4 |      8 |       5 |    0 |      16 | 1.05 |  1.07 |  0.71 |  0.26 | 0.005 |        0 |  59195 |  49794 |    330
+   5 |  36 |      4 |      7 |       5 |    0 |       9 | 1.09 |  1.11 |  0.47 |  0.27 | 0.005 |        0 |  66412 |  57840 |    339
+   6 |  30 |      3 |      9 |       7 |    0 |      13 | 0.98 |  0.99 |  0.40 |  0.24 | 0.094 |        0 |  75616 |  68189 |    318
+   7 |  26 |      3 |      7 |       5 |    1 |       9 | 0.97 |  0.99 |  0.42 |  0.24 | 0.007 |        0 |  80668 |  74573 |    234
+   8 |  23 |      3 |      6 |       4 |    1 |       9 | 2.51 |  1.02 |  1.22 |  0.79 | 0.026 |        0 |  85885 |  80295 |   1047
+
+The nation has died out on day 3173.
+
+Companies at the end:
+  well       0 workers, wage 18.96, price 0.530 per L, stock 1245 L of water, money 278, debt 18
+  salt works 0 workers, wage 2.17, price 17.125 per kg, stock 16 kg of salt, money 0, debt 6
+  farm       0 workers, wage 11.05, price 2.756 per kg, stock 11230 kg of wheat, money 4605, debt 0
+  mill A     0 workers, wage 45.39, price 4.297 per kg, stock 0 kg of flour, money 0, debt 1866
+  mill B     0 workers, wage 4.57, price 4.171 per kg, stock 0 kg of flour, money 2307, debt 0
+  bakery A   0 workers, wage 43.38, price 2.504 per piece, stock 0 piece of bread, money 36478, debt 0
+  bakery B   0 workers, wage 2.12, price 2.009 per piece, stock 0 piece of bread, money 39958, debt 0
+  woodcutter 0 workers, wage 74.47, price 0.179 per kg, stock 2000 kg of logs, money 26, debt 2279
+  sawmill    0 workers, wage 31.60, price 0.261 per kg, stock 17790 kg of firewood, money 0, debt 847
+  bank       0 workers, wage 43.38, lends at 5.0 % a year, owes the central bank 7510, money 0
+Money: 11000.00 at the start, 93632.94 at the end (90597.46 lent by the central bank, 7964.52 paid back to it)
+Debts at the end: State 81938, companies 5015 to the bank
+Bankruptcies: 4 (debts wiped out: 669)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              10312
+  contrat de travail                      -
+  impôt sur le revenu                  9578
+  allocations familiales              32607
+  allocation chômage                  62252
+
+Log: 106 lines in logs/grid_search/20261214_104153/runs/10011000110/seed_23/log_laws_23.csv

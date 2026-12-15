@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00011110011/laws.yaml:
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00011110011/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011110011/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011110011/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011110011/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00011110011/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  51 |      1 |     10 |      10 |    0 |      17 | 1.15 |  1.13 |  0.45 |  0.29 | 0.015 |        0 |  25659 |  14812 |      0
+   2 |  13 |      1 |     39 |      39 |    0 |       9 | 1.13 |  1.12 |  0.44 |  0.28 | 0.005 |        0 |  28202 |  17516 |    105
+   3 |  10 |      0 |      3 |       3 |    0 |       9 | 1.29 |  1.24 |  0.80 |  0.32 | 0.006 |        0 |  28543 |  17879 |    433
+   4 |  10 |      0 |      0 |       0 |    0 |       8 | 1.52 |  1.44 |  0.97 |  0.38 | 0.007 |        0 |  28280 |  18200 |    200
+   5 |   9 |      0 |      1 |       1 |    0 |       7 | 2.52 |  1.39 |  0.59 |  0.38 | 0.035 |        0 |  29754 |  18352 |   1422
+   6 |  10 |      1 |      0 |       0 |    0 |       8 | 15.11 |  4.59 |  8.82 |  1.13 | 0.148 |     1247 |  39174 |  18352 |   9146
+   7 |   9 |      0 |      1 |       0 |    0 |       9 | 127.51 | 40.66 | 76.25 | 10.16 | 0.982 |    11592 | 104374 |  18352 |  60294
+
+The nation has died out on day 2581.
+
+Companies at the end:
+  well       0 workers, wage 51.38, price 34.778 per L, stock 437 L of water, money 0, debt 712
+  salt works 0 workers, wage 54.59, price 657.001 per kg, stock 45 kg of salt, money 67, debt 740
+  farm       0 workers, wage 66.06, price 16.473 per kg, stock 17480 kg of wheat, money 550, debt 0
+  mill A     0 workers, wage 366.92, price 84.494 per kg, stock 16 kg of flour, money 386, debt 20338
+  mill B     0 workers, wage 352.67, price 88.897 per kg, stock 282 kg of flour, money 85, debt 20338
+  bakery A   0 workers, wage 62.88, price 48.851 per piece, stock 0 piece of bread, money 26, debt 1246
+  bakery B   0 workers, wage 52.41, price 52.305 per piece, stock 0 piece of bread, money 762, debt 0
+  woodcutter 0 workers, wage 381.74, price 0.916 per kg, stock 5500 kg of logs, money 0, debt 21322
+  sawmill    0 workers, wage 51.38, price 1.222 per kg, stock 9415 kg of firewood, money 2137, debt 6077
+  bank       0 workers, wage 381.74, lends at 5.0 % a year, owes the central bank 90209, money 3
+Money: 11000.00 at the start, 116262.94 at the end (108882.40 lent by the central bank, 3619.46 paid back to it)
+Debts at the end: State 18352, companies 70774 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  contrat de travail                      -
+  impôt sur le revenu                 40518
+  impôt sur la fortune               117520
+  TVA                                  7820
+  allocation chômage                  31285
+  revenu universel                   150602
+
+Log: 87 lines in logs/grid_search/20261214_104153/runs/00011110011/seed_42/log_laws_42.csv

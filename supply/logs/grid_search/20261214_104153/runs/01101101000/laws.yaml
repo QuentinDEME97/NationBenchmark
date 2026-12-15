@@ -1,0 +1,40 @@
+# Grid search, combinaison 01101101000 (généré depuis laws/grid_search/laws.yaml)
+
+# Les entreprises appartiennent à tous : chaque jour, elles reversent 10 % de leur
+# argent disponible (ce qui dépasse leur réserve de 60 jours), à parts égales.
+- law: dividende national
+  description: Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  rules:
+    - entity: Company
+      pays: self.spare_money * 0.1 / nation.population
+      to: citizens
+
+- law: salaire minimum
+  description: Un jour de travail vaut au moins deux pains.
+  rules:
+    - entity: Company
+      pays_at_least: price.bread * 2
+      to: employees
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+

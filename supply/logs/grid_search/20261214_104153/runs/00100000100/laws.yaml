@@ -1,0 +1,17 @@
+# Grid search, combinaison 00100000100 (généré depuis laws/grid_search/laws.yaml)
+
+- law: salaire minimum
+  description: Un jour de travail vaut au moins deux pains.
+  rules:
+    - entity: Company
+      pays_at_least: price.bread * 2
+      to: employees
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+

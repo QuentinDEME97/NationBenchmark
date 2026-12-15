@@ -1,0 +1,49 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001100010/laws.yaml:
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001100010/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001100010/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  46 |      0 |     14 |      13 |    0 |      13 | 1.04 |  1.04 |  0.40 |  0.26 | 0.015 |        0 |  25350 |  14497 |      0
+   2 |  35 |      4 |     15 |      13 |    0 |      12 | 1.07 |  1.06 |  0.42 |  0.27 | 0.005 |        0 |  35867 |  25285 |     63
+   3 |  28 |      3 |     10 |       9 |    0 |       9 | 1.22 |  1.20 |  0.47 |  0.30 | 0.005 |        0 |  42726 |  32489 |    288
+   4 |  20 |      2 |     10 |      10 |    0 |       9 | 1.07 |  1.08 |  0.85 |  0.27 | 0.005 |        0 |  47305 |  37999 |     65
+   5 |  16 |      1 |      5 |       5 |    0 |       8 | 1.33 |  1.35 |  0.52 |  0.33 | 0.006 |        0 |  50507 |  41905 |    152
+   6 |  10 |      0 |      6 |       6 |    0 |       7 | 1.37 |  0.73 |  0.53 |  0.34 | 0.016 |        0 |  51786 |  43651 |    544
+   7 |  11 |      1 |      0 |       0 |    0 |      10 | 1.58 |  0.58 |  0.54 |  0.35 | 0.017 |      347 |  51033 |  43651 |    576
+   8 |  10 |      0 |      1 |       0 |    0 |       7 | 1.42 |  1.18 |  0.54 |  0.35 | 0.107 |     8487 |  60823 |  43651 |   7553
+
+The nation has died out on day 3001.
+
+Companies at the end:
+  well       0 workers, wage 1.54, price 0.505 per L, stock 1607 L of water, money 150, debt 0
+  salt works 0 workers, wage 1.57, price 17.125 per kg, stock 35 kg of salt, money 181, debt 0
+  farm       0 workers, wage 1.60, price 0.399 per kg, stock 6217 kg of wheat, money 5069, debt 0
+  mill A     0 workers, wage 1.60, price 0.606 per kg, stock 404 kg of flour, money 5, debt 152
+  mill B     0 workers, wage 66.21, price 0.805 per kg, stock 306 kg of flour, money 0, debt 3993
+  bakery A   0 workers, wage 1.63, price 1.559 per piece, stock 0 piece of bread, money 22357, debt 0
+  bakery B   0 workers, wage 1.75, price 1.378 per piece, stock 0 piece of bread, money 22153, debt 0
+  woodcutter 0 workers, wage 35.84, price 0.086 per kg, stock 2000 kg of logs, money 0, debt 2127
+  sawmill    0 workers, wage 1.70, price 0.314 per kg, stock 8215 kg of firewood, money 500, debt 115
+  bank       0 workers, wage 64.91, lends at 5.0 % a year, owes the central bank 10281, money 39
+Money: 11000.00 at the start, 59607.23 at the end (55783.45 lent by the central bank, 7176.22 paid back to it)
+Debts at the end: State 43651, companies 6387 to the bank
+Bankruptcies: 1 (debts wiped out: 87)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                  8783
+  impôt sur la fortune                 8547
+  allocation chômage                  47155
+
+Log: 101 lines in logs/grid_search/20261214_104153/runs/00001100010/seed_7/log_laws_7.csv

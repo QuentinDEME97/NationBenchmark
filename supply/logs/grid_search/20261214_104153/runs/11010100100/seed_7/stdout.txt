@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11010100100/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11010100100/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11010100100/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11010100100/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11010100100/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11010100100/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11010100100/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      0 |      1 |       0 |    0 |      17 | 1.09 |  1.10 |  0.43 |  0.27 | 0.015 |     3339 |  11483 |      2 |    415
+   2 |  44 |      7 |     22 |      20 |    0 |       8 | 0.98 |  0.98 |  0.51 |  0.25 | 0.005 |     6222 |  11501 |      2 |    452
+   3 |  33 |      2 |     13 |      11 |    0 |      10 | 0.89 |  0.86 |  0.36 |  0.22 | 0.005 |     7896 |  11598 |      2 |    383
+   4 |  24 |      3 |     12 |      12 |    0 |       7 | 0.91 |  0.90 |  0.36 |  0.23 | 0.072 |     8669 |  11614 |      2 |    410
+   5 |  19 |      1 |      6 |       5 |    0 |       8 | 0.87 |  0.51 |  0.37 |  0.22 | 0.009 |     9435 |  11659 |      2 |    344
+   6 |  20 |      1 |      0 |       0 |    0 |      10 | 1.10 |  0.71 |  0.70 |  0.25 | 0.010 |     9602 |  12072 |      2 |    647
+   7 |  22 |      3 |      1 |       0 |    0 |       7 | 1.29 |  0.70 |  1.36 |  0.88 | 0.075 |    12779 |  16550 |      2 |   3806
+   8 |  20 |      0 |      2 |       0 |    0 |       7 | 1.91 |  1.14 |  2.46 |  1.59 | 0.101 |    11992 |  16545 |      2 |   3835
+
+The nation has died out on day 3245.
+
+Companies at the end:
+  well       0 workers, wage 2.83, price 0.798 per L, stock 1406 L of water, money 0, debt 24
+  salt works 0 workers, wage 2.86, price 13.418 per kg, stock 45 kg of salt, money 9, debt 29
+  farm       0 workers, wage 16.53, price 4.123 per kg, stock 4128 kg of wheat, money 1039, debt 0
+  mill A     0 workers, wage 3.09, price 6.228 per kg, stock 140 kg of flour, money 1282, debt 0
+  mill B     0 workers, wage 28.41, price 6.306 per kg, stock 0 kg of flour, money 3, debt 2009
+  bakery A   0 workers, wage 2.83, price 2.822 per piece, stock 0 piece of bread, money 23, debt 10
+  bakery B   0 workers, wage 23.50, price 3.070 per piece, stock 0 piece of bread, money 0, debt 75
+  woodcutter 0 workers, wage 28.79, price 0.090 per kg, stock 6000 kg of logs, money 11, debt 1823
+  sawmill    0 workers, wage 2.83, price 0.117 per kg, stock 17925 kg of firewood, money 163, debt 766
+  bank       0 workers, wage 28.22, lends at 5.0 % a year, owes the central bank 6397, money 22
+Money: 11000.00 at the start, 17505.21 at the end (9389.01 lent by the central bank, 2883.80 paid back to it)
+Debts at the end: State 2, companies 4737 to the bank
+Bankruptcies: 3 (debts wiped out: 417)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales               7837
+  dividende national                  61258
+  contrat de travail                      -
+  impôt sur la fortune                27981
+  allocations familiales              25138
+
+Log: 109 lines in logs/grid_search/20261214_104153/runs/11010100100/seed_7/log_laws_7.csv

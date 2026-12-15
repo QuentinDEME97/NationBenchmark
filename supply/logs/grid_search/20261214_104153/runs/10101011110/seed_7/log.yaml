@@ -1,0 +1,46 @@
+# Ce que chaque run du grid search enregistre (voir logs/economie.yaml).
+# grid_search.sh copie ce fichier dans le dossier de chaque run : le CSV s'écrit à côté.
+# Une colonne law.<nom> d'une loi désactivée reste à 0, avec un avertissement.
+
+every: month
+columns:
+  # La population
+  - nation.population
+  - nation.children
+  - births
+  - deaths
+  - starved
+  - cold
+  - couples
+  # Le travail et les prix
+  - nation.workers
+  - nation.unemployed
+  - nation.wage
+  - price.bread
+  - price.firewood
+  # Où est l'argent
+  - nation.money
+  - nation.savings
+  - State.treasury
+  - State.debt
+  - nation.loans
+  - well.money
+  - salt works.money
+  - farm.money
+  - mill A.money
+  - mill B.money
+  - bakery A.money
+  - bakery B.money
+  - woodcutter.money
+  - sawmill.money
+  - bank.money
+  # Ce que chaque loi a déplacé
+  - law.cotisations patronales
+  - law.dividende national
+  - law.impôt sur le revenu
+  - law.impôt sur la fortune
+  - law.TVA
+  - law.aide alimentaire
+  - law.allocations familiales
+  - law.allocation chômage
+  - law.revenu universel

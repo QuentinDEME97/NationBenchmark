@@ -1,0 +1,73 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11111110010/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11111110010/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11111110010/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11111110010/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11111110010/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  51 |      0 |      9 |       8 |    0 |      17 | 2.24 |  1.12 |  0.87 |  0.56 | 0.016 |     2805 |  14190 |   2020 |   1075
+   2 |  54 |      3 |      0 |       0 |    0 |       7 | 2.06 |  1.00 |  0.89 |  0.55 | 0.010 |     2981 |  14139 |   2020 |   1100
+   3 |  59 |      7 |      2 |       0 |    0 |      16 | 2.04 |  0.99 |  0.92 |  0.55 | 0.011 |     4631 |  14998 |   2020 |   1724
+   4 |  61 |      5 |      3 |       0 |    0 |      16 | 1.78 |  0.90 |  0.82 |  0.53 | 0.095 |     4864 |  14509 |   2020 |   1336
+   5 |  62 |      4 |      3 |       0 |    0 |      16 | 1.71 |  0.86 |  0.67 |  0.42 | 0.044 |     5173 |  14680 |   2020 |   1097
+   6 |  69 |      9 |      2 |       0 |    0 |      17 | 1.75 |  0.87 |  0.76 |  0.44 | 0.027 |     5549 |  15001 |   2020 |   1035
+   7 |  70 |      4 |      3 |       0 |    0 |      20 | 1.43 |  0.71 |  0.69 |  0.44 | 0.014 |     6329 |  15551 |   2020 |   1096
+   8 |  72 |      6 |      4 |       0 |    0 |      15 | 1.70 |  0.84 |  0.67 |  0.42 | 0.009 |     6591 |  15981 |   2020 |   1596
+   9 |  77 |      9 |      4 |       0 |    0 |      20 | 1.58 |  0.77 |  0.62 |  0.39 | 0.011 |     7283 |  16531 |   2020 |   1508
+  10 |  73 |      4 |      8 |       5 |    0 |      19 | 1.59 |  0.80 |  0.62 |  0.40 | 0.136 |     7943 |  16323 |   2020 |    926
+  11 |  68 |      6 |     11 |       8 |    0 |       8 | 1.42 |  0.71 |  0.58 |  0.35 | 0.098 |     7578 |  16135 |   2020 |    813
+  12 |  70 |      9 |      7 |       0 |    0 |      18 | 1.49 |  0.75 |  0.63 |  0.40 | 0.046 |     8266 |  16635 |   2020 |    640
+  13 |  66 |      2 |      6 |       2 |    0 |      18 | 1.51 |  0.74 |  0.82 |  0.50 | 0.033 |    10231 |  17737 |   2020 |   1425
+  14 |  64 |      5 |      7 |       6 |    0 |      10 | 1.46 |  0.71 |  0.81 |  0.36 | 0.021 |     9862 |  17198 |   2020 |    306
+  15 |  67 |      5 |      2 |       0 |    0 |      20 | 1.51 |  0.75 |  0.58 |  0.38 | 0.014 |    10791 |  17739 |   2020 |    896
+  16 |  50 |      5 |     22 |      18 |    0 |      14 | 1.67 |  0.83 |  0.76 |  0.41 | 0.113 |    12015 |  17731 |   2020 |    948
+  17 |  41 |      4 |     13 |      11 |    0 |       8 | 1.42 |  0.69 |  0.59 |  0.38 | 0.039 |    12563 |  17682 |   2020 |    478
+  18 |  41 |      1 |      1 |       0 |    0 |      14 | 1.42 |  0.72 |  0.55 |  0.35 | 0.015 |    13569 |  18209 |   2020 |    785
+  19 |  38 |      2 |      5 |       5 |    0 |      10 | 1.48 |  0.73 |  0.57 |  0.37 | 0.132 |    14104 |  17979 |   2020 |    628
+  20 |  32 |      0 |      6 |       4 |    0 |      11 | 1.63 |  0.80 |  0.64 |  0.41 | 0.064 |    15076 |  18202 |   2020 |    557
+
+The nation has died out on day 7663.
+
+Companies at the end:
+  well       0 workers, wage 3.36, price 0.999 per L, stock 837 L of water, money 0, debt 17
+  salt works 0 workers, wage 3.23, price 27.895 per kg, stock 43 kg of salt, money 0, debt 34
+  farm       0 workers, wage 3.29, price 0.820 per kg, stock 14688 kg of wheat, money 465, debt 106
+  mill A     0 workers, wage 3.36, price 2.806 per kg, stock 251 kg of flour, money 48, debt 403
+  mill B     0 workers, wage 3.36, price 2.512 per kg, stock 433 kg of flour, money 257, debt 0
+  bakery A   0 workers, wage 3.29, price 1.615 per piece, stock 0 piece of bread, money 7, debt 0
+  bakery B   0 workers, wage 3.36, price 1.591 per piece, stock 0 piece of bread, money 3, debt 4
+  woodcutter 0 workers, wage 3.36, price 0.008 per kg, stock 8500 kg of logs, money 1, debt 194
+  sawmill    0 workers, wage 3.29, price 0.028 per kg, stock 22860 kg of firewood, money 0, debt 322
+  bank       0 workers, wage 3.29, lends at 5.0 % a year, owes the central bank 1273, money 3
+Money: 11000.00 at the start, 19135.53 at the end (21729.66 lent by the central bank, 13594.12 paid back to it)
+Debts at the end: State 2020, companies 1080 to the bank
+Bankruptcies: 13 (debts wiped out: 6164)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              36019
+  dividende national                 222634
+  salaire minimum                         -
+  contrat de travail                      -
+  impôt sur le revenu                 31691
+  impôt sur la fortune               103793
+  TVA                                 28314
+  allocation chômage                 188116
+
+Log: 256 lines in logs/grid_search/20261214_104153/runs/11111110010/seed_7/log_laws_7.csv

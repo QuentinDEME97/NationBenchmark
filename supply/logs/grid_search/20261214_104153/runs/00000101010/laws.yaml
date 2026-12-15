@@ -1,0 +1,28 @@
+# Grid search, combinaison 00000101010 (généré depuis laws/grid_search/laws.yaml)
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+
+# Nouvelle loi. Peu d'adultes travaillent (une cinquantaine pour 300 habitants à
+# l'an 100) : elle touche la plupart des adultes.
+- law: allocation chômage
+  description: Un pain par jour pour chaque adulte sans emploi.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: adults
+      if: not target.employed
+

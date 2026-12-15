@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00011000111/laws.yaml:
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00011000111/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000111/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000111/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000111/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000111/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00011000111/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  57 |      1 |      4 |       4 |    0 |      19 | 1.00 |  1.00 |  0.39 |  0.25 | 0.015 |        0 |  27695 |  16870 |      0
+   2 |  57 |      5 |      5 |       4 |    0 |      12 | 0.99 |  0.99 |  0.39 |  0.25 | 0.005 |        0 |  42447 |  31986 |     47
+   3 |  45 |      4 |     16 |      13 |    0 |      15 | 1.01 |  1.00 |  0.39 |  0.25 | 0.004 |        0 |  55551 |  45870 |     47
+   4 |  36 |      2 |     11 |       7 |    0 |       9 | 0.99 |  1.00 |  0.38 |  0.25 | 0.005 |        0 |  64418 |  55706 |     86
+   5 |  34 |      3 |      5 |       5 |    0 |      10 | 0.92 |  0.92 |  0.36 |  0.23 | 0.004 |        0 |  72128 |  64355 |    344
+   6 |  35 |      5 |      4 |       4 |    0 |      12 | 0.55 |  0.55 |  0.62 |  0.14 | 0.003 |        0 |  77951 |  71764 |      0
+   7 |  27 |      2 |     10 |       8 |    0 |      12 | 0.89 |  0.79 |  0.35 |  0.22 | 0.006 |        0 |  83905 |  79152 |     60
+
+The nation has died out on day 2649.
+
+Companies at the end:
+  well       0 workers, wage 9.28, price 0.129 per L, stock 0 L of water, money 336, debt 0
+  salt works 0 workers, wage 0.88, price 3.962 per kg, stock 39 kg of salt, money 233, debt 0
+  farm       0 workers, wage 4.73, price 1.179 per kg, stock 6690 kg of wheat, money 4518, debt 0
+  mill A     0 workers, wage 0.86, price 1.781 per kg, stock 278 kg of flour, money 1551, debt 0
+  mill B     0 workers, wage 1.03, price 1.782 per kg, stock 439 kg of flour, money 30, debt 0
+  bakery A   0 workers, wage 0.86, price 0.838 per piece, stock 0 piece of bread, money 38284, debt 0
+  bakery B   0 workers, wage 0.88, price 0.837 per piece, stock 0 piece of bread, money 37855, debt 0
+  woodcutter 0 workers, wage 10.34, price 0.025 per kg, stock 3000 kg of logs, money 93, debt 60
+  sawmill    0 workers, wage 0.87, price 0.032 per kg, stock 20070 kg of firewood, money 227, debt 0
+  bank       0 workers, wage 10.14, lends at 5.0 % a year, owes the central bank 124, money 0
+Money: 11000.00 at the start, 84709.03 at the end (80439.38 lent by the central bank, 6730.35 paid back to it)
+Debts at the end: State 79957, companies 60 to the bank
+Bankruptcies: 1 (debts wiped out: 117)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  contrat de travail                      -
+  impôt sur le revenu                  5985
+  allocations familiales              20145
+  allocation chômage                  59579
+  revenu universel                       43
+
+Log: 89 lines in logs/grid_search/20261214_104153/runs/00011000111/seed_42/log_laws_42.csv

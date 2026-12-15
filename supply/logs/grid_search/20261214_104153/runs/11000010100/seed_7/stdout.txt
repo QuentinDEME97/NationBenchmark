@@ -1,0 +1,52 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11000010100/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11000010100/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11000010100/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11000010100/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11000010100/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11000010100/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11000010100/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      0 |      0 |       0 |    0 |      18 | 1.11 |  1.10 |  0.43 |  0.28 | 0.016 |       90 |  11814 |    465 |    287
+   2 |  38 |      4 |     26 |      25 |    0 |       8 | 1.17 |  1.16 |  0.46 |  0.29 | 0.005 |       70 |  12441 |    817 |    586
+   3 |  24 |      1 |     15 |      13 |    0 |       8 | 1.21 |  1.18 |  1.08 |  0.30 | 0.080 |      813 |  12039 |    830 |    196
+   4 |  20 |      2 |      6 |       4 |    0 |       7 | 1.55 |  1.58 |  0.60 |  0.39 | 0.013 |      849 |  12552 |    830 |    711
+   5 |  19 |      2 |      3 |       3 |    0 |       8 | 1.67 |  1.68 |  1.16 |  0.43 | 0.146 |        0 |  12667 |   1237 |    440
+   6 |  16 |      1 |      4 |       3 |    0 |       8 | 1.50 |  1.50 |  1.36 |  0.37 | 0.039 |        0 |  13495 |   1950 |    602
+   7 |  17 |      1 |      0 |       0 |    0 |       8 | 1.74 |  1.63 |  2.85 |  0.43 | 0.020 |        0 |  15561 |   4288 |    389
+   8 |  18 |      1 |      0 |       0 |    0 |      10 | 3.47 |  1.48 |  0.94 |  0.62 | 0.033 |        0 |  18391 |   6750 |    836
+
+The nation has died out on day 3099.
+
+Companies at the end:
+  well       0 workers, wage 5.83, price 3.014 per L, stock 1357 L of water, money 2, debt 96
+  salt works 0 workers, wage 5.83, price 29.290 per kg, stock 66 kg of salt, money 0, debt 148
+  farm       0 workers, wage 30.12, price 7.510 per kg, stock 1175 kg of wheat, money 8, debt 2316
+  mill A     0 workers, wage 7.33, price 11.350 per kg, stock 318 kg of flour, money 857, debt 822
+  mill B     0 workers, wage 5.71, price 11.345 per kg, stock 51 kg of flour, money 1469, debt 469
+  bakery A   0 workers, wage 5.83, price 5.726 per piece, stock 0 piece of bread, money 29, debt 21
+  bakery B   0 workers, wage 7.33, price 5.555 per piece, stock 0 piece of bread, money 1, debt 74
+  woodcutter 0 workers, wage 37.18, price 0.089 per kg, stock 4000 kg of logs, money 0, debt 1635
+  sawmill    0 workers, wage 7.33, price 0.122 per kg, stock 20320 kg of firewood, money 0, debt 1355
+  bank       0 workers, wage 37.18, lends at 5.0 % a year, owes the central bank 8103, money 9
+Money: 11000.00 at the start, 26046.64 at the end (18034.21 lent by the central bank, 2987.57 paid back to it)
+Debts at the end: State 7330, companies 6935 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales               9657
+  dividende national                  66860
+  TVA                                  7442
+  allocations familiales              26442
+
+Log: 104 lines in logs/grid_search/20261214_104153/runs/11000010100/seed_7/log_laws_7.csv

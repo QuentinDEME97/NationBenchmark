@@ -1,0 +1,69 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10100011010/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10100011010/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10100011010/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10100011010/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10100011010/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10100011010/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10100011010/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      1 |      1 |       1 |    0 |      18 | 2.11 |  1.05 |  0.82 |  0.53 | 0.015 |        0 |  25282 |  13855 |    443
+   2 |  64 |      5 |      1 |       0 |    0 |      15 | 2.12 |  1.06 |  0.83 |  0.53 | 0.010 |        0 |  38935 |  27173 |   1187
+   3 |  65 |      4 |      3 |       1 |    0 |      15 | 1.95 |  0.94 |  0.87 |  0.49 | 0.011 |        0 |  54251 |  42387 |   1535
+   4 |  65 |      8 |      8 |       1 |    2 |      15 | 1.37 |  0.69 |  0.52 |  0.34 | 0.105 |        0 |  63100 |  52925 |    436
+   5 |  65 |      9 |      9 |       4 |    1 |      11 | 1.43 |  0.71 |  0.56 |  0.36 | 0.010 |        0 |  71943 |  62815 |    550
+   6 |  66 |      4 |      3 |       1 |    0 |      16 | 1.29 |  0.65 |  0.60 |  0.32 | 0.008 |        0 |  81051 |  73051 |    442
+   7 |  68 |     10 |      8 |       6 |    0 |      16 | 1.35 |  0.67 |  0.53 |  0.34 | 0.008 |        0 |  88251 |  81400 |    485
+   8 |  65 |      3 |      6 |       4 |    0 |      15 | 1.40 |  0.70 |  0.54 |  0.35 | 0.006 |        0 |  95486 |  89835 |    694
+   9 |  67 |      7 |      5 |       2 |    0 |       7 | 1.42 |  0.70 |  0.62 |  0.37 | 0.007 |        0 | 102860 |  98592 |    944
+  10 |  60 |      3 |     10 |       6 |    1 |      12 | 1.34 |  0.68 |  0.57 |  0.34 | 0.052 |        0 | 110181 | 107843 |    708
+  11 |  58 |      7 |      9 |       8 |    0 |      15 | 1.36 |  0.68 |  0.53 |  0.34 | 0.009 |        0 | 117449 | 117281 |    435
+  12 |  54 |      2 |      6 |       5 |    0 |      10 | 1.37 |  0.67 |  0.52 |  0.34 | 0.008 |        0 | 123750 | 125542 |    547
+  13 |  51 |      3 |      6 |       6 |    0 |      15 | 1.34 |  0.66 |  0.51 |  0.33 | 0.009 |        0 | 129690 | 133845 |    498
+  14 |  43 |      2 |     10 |       7 |    0 |      14 | 1.35 |  0.67 |  0.55 |  0.34 | 0.105 |        0 | 134435 | 140923 |    652
+  15 |  35 |      0 |      8 |       8 |    0 |       8 | 1.21 |  0.59 |  0.88 |  0.31 | 0.011 |        0 | 137979 | 147111 |    791
+  16 |  30 |      3 |      8 |       4 |    1 |       9 | 1.42 |  0.69 |  0.55 |  0.35 | 0.051 |        0 | 141339 | 153358 |    301
+  17 |  27 |      1 |      4 |       2 |    0 |       8 | 1.93 |  0.70 |  0.54 |  0.35 | 0.036 |        0 | 145262 | 159033 |   1238
+  18 |  27 |      1 |      1 |       1 |    0 |       7 | 1.51 |  0.66 |  0.60 |  0.38 | 0.233 |        0 | 147912 | 164690 |    875
+  19 |  26 |      1 |      2 |       1 |    0 |       7 | 1.70 |  0.70 |  1.10 |  0.71 | 0.025 |        0 | 150606 | 170130 |    954
+  20 |  24 |      0 |      2 |       1 |    0 |       8 | 2.23 |  0.71 |  1.38 |  0.89 | 0.041 |        0 | 153718 | 175928 |   1612
+  21 |  25 |      1 |      0 |       0 |    0 |       8 | 2.40 |  0.82 |  1.66 |  1.07 | 0.046 |        0 | 156723 | 181194 |   2041
+  22 |  23 |      0 |      2 |       2 |    0 |       8 | 2.75 |  1.01 |  2.00 |  1.30 | 0.044 |        0 | 159381 | 186492 |   2414
+
+The nation has died out on day 8114.
+
+Companies at the end:
+  well       0 workers, wage 2.05, price 0.188 per L, stock 851 L of water, money 2681, debt 0
+  salt works 0 workers, wage 2.05, price 6.454 per kg, stock 35 kg of salt, money 2740, debt 0
+  farm       0 workers, wage 3.28, price 1.362 per kg, stock 0 kg of wheat, money 6842, debt 0
+  mill A     0 workers, wage 4.37, price 2.109 per kg, stock 0 kg of flour, money 0, debt 701
+  mill B     0 workers, wage 2.01, price 2.206 per kg, stock 0 kg of flour, money 3730, debt 0
+  bakery A   0 workers, wage 2.09, price 1.013 per piece, stock 0 piece of bread, money 56197, debt 0
+  bakery B   0 workers, wage 2.05, price 0.997 per piece, stock 0 piece of bread, money 56688, debt 0
+  woodcutter 0 workers, wage 3.40, price 0.033 per kg, stock 8500 kg of logs, money 0, debt 691
+  sawmill    0 workers, wage 2.05, price 0.046 per kg, stock 10070 kg of firewood, money 920, debt 1074
+  bank       0 workers, wage 4.37, lends at 5.0 % a year, owes the central bank 3092, money 2
+Money: 11000.00 at the start, 159972.24 at the end (205266.05 lent by the central bank, 56293.81 paid back to it)
+Debts at the end: State 187059, companies 2466 to the bank
+Bankruptcies: 16 (debts wiped out: 7111)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              35468
+  salaire minimum                         -
+  TVA                                 20606
+  aide alimentaire                    70624
+  allocation chômage                 125064
+
+Log: 271 lines in logs/grid_search/20261214_104153/runs/10100011010/seed_42/log_laws_42.csv

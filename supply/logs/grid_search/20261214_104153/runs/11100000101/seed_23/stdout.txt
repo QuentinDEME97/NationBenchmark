@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11100000101/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11100000101/seed_23/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11100000101/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11100000101/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11100000101/seed_23/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11100000101/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11100000101/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  43 |      0 |     17 |      15 |    0 |      17 | 2.18 |  1.08 |  0.85 |  0.55 | 0.011 |        0 |  12806 |    377 |   1309
+   2 |  31 |      6 |     18 |      16 |    0 |       8 | 2.38 |  1.17 |  2.33 |  0.59 | 0.010 |        0 |  12864 |    735 |    905
+   3 |  24 |      0 |      7 |       5 |    0 |       8 | 1.75 |  0.82 |  0.88 |  0.44 | 0.139 |        6 |  12760 |    811 |    358
+   4 |  23 |      4 |      5 |       5 |    0 |       8 | 2.01 |  0.99 |  1.78 |  0.50 | 0.031 |        0 |  13591 |   1256 |    779
+   5 |  22 |      2 |      3 |       1 |    0 |      10 | 1.84 |  0.92 |  0.71 |  0.46 | 0.197 |        0 |  14652 |   2460 |    694
+   6 |  21 |      3 |      4 |       2 |    0 |       6 | 1.93 |  0.95 |  1.35 |  0.48 | 0.070 |        0 |  15799 |   3558 |    823
+   7 |  23 |      3 |      1 |       0 |    0 |       9 | 1.87 |  0.95 |  1.30 |  0.47 | 0.058 |        0 |  18322 |   5499 |   1132
+   8 |  21 |      1 |      3 |       0 |    0 |      10 | 2.01 |  0.94 |  1.04 |  0.48 | 0.265 |        0 |  20047 |   7403 |    758
+
+The nation has died out on day 3261.
+
+Companies at the end:
+  well       0 workers, wage 2.65, price 0.520 per L, stock 1181 L of water, money 29, debt 1
+  salt works 0 workers, wage 2.71, price 17.125 per kg, stock 100 kg of salt, money 43, debt 1
+  farm       0 workers, wage 3.00, price 0.749 per kg, stock 11053 kg of wheat, money 259, debt 8
+  mill A     0 workers, wage 2.65, price 5.551 per kg, stock 142 kg of flour, money 440, debt 0
+  mill B     0 workers, wage 2.94, price 2.107 per kg, stock 0 kg of flour, money 0, debt 616
+  bakery A   0 workers, wage 3.00, price 1.195 per piece, stock 0 piece of bread, money 4, debt 368
+  bakery B   0 workers, wage 2.65, price 1.343 per piece, stock 0 piece of bread, money 8, debt 56
+  woodcutter 0 workers, wage 2.94, price 0.014 per kg, stock 8500 kg of logs, money 0, debt 355
+  sawmill    0 workers, wage 2.71, price 0.189 per kg, stock 13605 kg of firewood, money 449, debt 55
+  bank       0 workers, wage 2.94, lends at 5.0 % a year, owes the central bank 1788, money 1
+Money: 11000.00 at the start, 22608.98 at the end (17860.41 lent by the central bank, 6251.43 paid back to it)
+Debts at the end: State 9135, companies 1459 to the bank
+Bankruptcies: 5 (debts wiped out: 1229)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              12986
+  dividende national                  37844
+  salaire minimum                         -
+  allocations familiales              22770
+  revenu universel                     5064
+
+Log: 109 lines in logs/grid_search/20261214_104153/runs/11100000101/seed_23/log_laws_23.csv

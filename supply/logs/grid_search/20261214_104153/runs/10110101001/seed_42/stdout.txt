@@ -1,0 +1,71 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10110101001/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10110101001/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101001/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101001/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101001/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101001/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10110101001/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  44 |      1 |     17 |      16 |    0 |       9 | 1.38 |  0.69 |  0.55 |  0.35 | 0.015 |        0 |  14616 |   3443 |    114
+   2 |  42 |      1 |      3 |       2 |    1 |      12 | 1.19 |  0.60 |  1.17 |  0.30 | 0.006 |        0 |  18602 |   7027 |    635
+   3 |  38 |      3 |      7 |       6 |    1 |      12 | 1.45 |  0.72 |  0.63 |  0.36 | 0.007 |        0 |  21102 |  10117 |    217
+   4 |  36 |      5 |      7 |       5 |    0 |      14 | 1.49 |  0.74 |  0.57 |  0.37 | 0.008 |        0 |  23129 |  11773 |    826
+   5 |  33 |      1 |      4 |       4 |    0 |      11 | 1.52 |  0.76 |  0.59 |  0.38 | 0.242 |        0 |  24558 |  13261 |    786
+   6 |  29 |      1 |      5 |       2 |    2 |       7 | 1.63 |  0.81 |  0.64 |  0.40 | 0.024 |        0 |  26847 |  15964 |    435
+   7 |  27 |      0 |      2 |       2 |    0 |       8 | 1.47 |  0.73 |  0.58 |  0.37 | 0.015 |        0 |  29116 |  18401 |    403
+   8 |  24 |      2 |      5 |       3 |    0 |      11 | 1.74 |  0.86 |  0.68 |  0.43 | 0.113 |        0 |  30685 |  20072 |    691
+   9 |  23 |      1 |      2 |       1 |    1 |       9 | 1.63 |  0.82 |  0.65 |  0.41 | 0.009 |        0 |  30880 |  20560 |    572
+  10 |  23 |      0 |      0 |       0 |    0 |      12 | 1.81 |  0.91 |  1.23 |  0.46 | 0.137 |        0 |  31527 |  20957 |   1012
+  11 |  22 |      2 |      3 |       2 |    0 |       8 | 1.84 |  0.91 |  1.58 |  0.46 | 0.014 |        0 |  31183 |  21306 |    423
+  12 |  21 |      1 |      2 |       1 |    0 |       9 | 1.80 |  0.90 |  1.15 |  0.45 | 0.358 |        0 |  31497 |  21757 |    745
+  13 |  22 |      2 |      1 |       0 |    1 |      10 | 1.83 |  0.92 |  0.70 |  0.45 | 0.026 |        0 |  31537 |  22333 |    432
+  14 |  22 |      0 |      0 |       0 |    0 |      10 | 1.91 |  0.95 |  0.74 |  0.48 | 0.212 |        0 |  31698 |  22727 |    414
+  15 |  20 |      1 |      3 |       2 |    0 |       8 | 1.71 |  0.85 |  0.75 |  0.43 | 0.022 |        0 |  31775 |  23239 |    436
+  16 |  19 |      0 |      1 |       1 |    0 |       9 | 1.82 |  0.91 |  0.70 |  0.45 | 0.014 |       -0 |  31854 |  23543 |    430
+  17 |  19 |      0 |      0 |       0 |    0 |      11 | 1.90 |  0.83 |  0.67 |  0.43 | 0.216 |        0 |  31921 |  23803 |    697
+  18 |  18 |      0 |      1 |       0 |    0 |       8 | 4.27 |  1.54 |  2.83 |  1.33 | 0.059 |      261 |  34381 |  23803 |   2620
+  19 |  17 |      0 |      1 |       0 |    0 |       8 | 6.53 |  2.16 |  3.64 |  2.35 | 0.078 |      763 |  35912 |  23803 |   3721
+  20 |  17 |      0 |      0 |       0 |    0 |       7 | 12.30 |  4.16 |  6.70 |  4.27 | 2.627 |     1967 |  41766 |  23803 |   8559
+  21 |  17 |      0 |      0 |       0 |    0 |       7 | 19.30 |  7.57 | 12.17 |  7.88 | 0.363 |     2838 |  46338 |  23803 |   9777
+
+The nation has died out on day 7870.
+
+Companies at the end:
+  well       0 workers, wage 40.91, price 5.031 per L, stock 1294 L of water, money 582, debt 43
+  salt works 0 workers, wage 17.59, price 250.638 per kg, stock 3 kg of salt, money 0, debt 151
+  farm       0 workers, wage 31.61, price 7.881 per kg, stock 3355 kg of wheat, money 5866, debt 0
+  mill A     0 workers, wage 70.69, price 12.693 per kg, stock 43 kg of flour, money 51, debt 4083
+  mill B     0 workers, wage 17.25, price 12.178 per kg, stock 52 kg of flour, money 3022, debt 3922
+  bakery A   0 workers, wage 17.25, price 8.391 per piece, stock 0 piece of bread, money 0, debt 734
+  bakery B   0 workers, wage 17.25, price 8.639 per piece, stock 0 piece of bread, money 194, debt 0
+  woodcutter 0 workers, wage 69.30, price 0.166 per kg, stock 7000 kg of logs, money 0, debt 3615
+  sawmill    0 workers, wage 60.70, price 0.283 per kg, stock 23330 kg of firewood, money 0, debt 3761
+  bank       0 workers, wage 69.30, lends at 5.0 % a year, owes the central bank 20303, money 43
+Money: 11000.00 at the start, 53408.29 at the end (59952.24 lent by the central bank, 17543.95 paid back to it)
+Debts at the end: State 23803, companies 16310 to the bank
+Bankruptcies: 12 (debts wiped out: 6844)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              48960
+  salaire minimum                         -
+  contrat de travail                      -
+  impôt sur la fortune               164102
+  aide alimentaire                    54849
+  revenu universel                   174958
+
+Log: 263 lines in logs/grid_search/20261214_104153/runs/10110101001/seed_42/log_laws_42.csv

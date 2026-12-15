@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00111001000/laws.yaml:
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00111001000/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00111001000/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  42 |      1 |     19 |      19 |    0 |       9 | 1.69 |  0.85 |  0.67 |  0.43 | 0.015 |        0 |  17530 |   6346 |    130
+   2 |  41 |      4 |      5 |       5 |    0 |      14 | 1.25 |  0.63 |  0.49 |  0.31 | 0.007 |        0 |  23871 |  12636 |    379
+   3 |  35 |      0 |      6 |       5 |    0 |       8 | 1.41 |  0.71 |  1.13 |  0.37 | 0.006 |        0 |  27828 |  16623 |    650
+   4 |  32 |      3 |      6 |       5 |    0 |      13 | 1.46 |  0.72 |  0.83 |  0.36 | 0.007 |        0 |  31393 |  20720 |    148
+   5 |  24 |      4 |     12 |       9 |    2 |       9 | 1.91 |  0.96 |  0.75 |  0.47 | 0.122 |        0 |  33358 |  22626 |    639
+   6 |  18 |      2 |      8 |       5 |    0 |       8 | 2.09 |  1.04 |  0.81 |  0.52 | 0.013 |        0 |  34166 |  23869 |    400
+   7 |  16 |      1 |      3 |       3 |    0 |       7 | 2.15 |  1.08 |  0.86 |  0.56 | 0.083 |        0 |  35502 |  25308 |    793
+   8 |   8 |      2 |     10 |       9 |    1 |       5 | 2.44 |  1.23 |  1.42 |  0.94 | 0.029 |      484 |  34971 |  25380 |    425
+
+The nation has died out on day 3131.
+
+Companies at the end:
+  well       0 workers, wage 151.44, price 75.447 per L, stock 764 L of water, money 0, debt 858
+  salt works 0 workers, wage 151.44, price 2042.619 per kg, stock 48 kg of salt, money 0, debt 1311
+  farm       0 workers, wage 250.15, price 62.376 per kg, stock 7841 kg of wheat, money 8439, debt 0
+  mill A     0 workers, wage 245.25, price 94.836 per kg, stock 92 kg of flour, money 6817, debt 0
+  mill B     0 workers, wage 148.47, price 94.538 per kg, stock 145 kg of flour, money 0, debt 1598
+  bakery A   0 workers, wage 265.46, price 76.216 per piece, stock 0 piece of bread, money 13126, debt 0
+  bakery B   0 workers, wage 151.44, price 74.848 per piece, stock 0 piece of bread, money 1555, debt 0
+  woodcutter 0 workers, wage 264.43, price 0.635 per kg, stock 0 kg of logs, money 451, debt 140
+  sawmill    0 workers, wage 151.44, price 0.977 per kg, stock 15530 kg of firewood, money 0, debt 7145
+  bank       0 workers, wage 260.26, lends at 5.0 % a year, owes the central bank 11137, money 0
+Money: 11000.00 at the start, 47004.70 at the end (39954.93 lent by the central bank, 3950.23 paid back to it)
+Debts at the end: State 26871, companies 11054 to the bank
+Bankruptcies: 3 (debts wiped out: 904)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  salaire minimum                         -
+  contrat de travail                      -
+  impôt sur le revenu                 16423
+  aide alimentaire                    41223
+
+Log: 105 lines in logs/grid_search/20261214_104153/runs/00111001000/seed_42/log_laws_42.csv

@@ -1,0 +1,10 @@
+# Grid search, combinaison 00000001000 (généré depuis laws/grid_search/laws.yaml)
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+

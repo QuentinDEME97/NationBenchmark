@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01100000101/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000101/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01100000101/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  38 |      0 |     22 |      20 |    0 |      17 | 2.08 |  1.05 |  0.82 |  0.53 | 0.014 |        0 |  14504 |   2773 |    620
+   2 |  23 |      1 |     16 |      16 |    0 |       8 | 3.64 |  1.81 |  3.52 |  0.91 | 0.017 |        0 |  17234 |   5690 |    441
+   3 |  21 |      2 |      4 |       3 |    0 |       7 | 3.06 |  1.48 |  1.17 |  0.76 | 0.230 |        0 |  18739 |   6596 |   1204
+   4 |  17 |      1 |      5 |       5 |    0 |       7 | 3.04 |  1.54 |  2.65 |  0.75 | 0.039 |        0 |  21187 |   8512 |   1743
+   5 |  16 |      0 |      1 |       0 |    0 |       7 | 2.35 |  1.19 |  1.32 |  0.59 | 0.232 |        0 |  22680 |  10559 |    850
+   6 |  16 |      1 |      1 |       1 |    0 |       6 | 2.28 |  1.13 |  0.93 |  0.57 | 0.182 |        0 |  25023 |  12692 |    861
+   7 |  17 |      1 |      0 |       0 |    0 |       6 | 2.34 |  1.17 |  1.35 |  0.58 | 0.143 |        0 |  27242 |  15190 |    742
+   8 |  17 |      0 |      0 |       0 |    0 |       8 | 2.81 |  1.11 |  1.23 |  0.81 | 0.112 |        0 |  30816 |  18021 |   1294
+
+The nation has died out on day 3156.
+
+Companies at the end:
+  well       0 workers, wage 13.29, price 4.453 per L, stock 483 L of water, money 0, debt 145
+  salt works 0 workers, wage 14.67, price 65.119 per kg, stock 62 kg of salt, money 94, debt 56
+  farm       0 workers, wage 15.64, price 3.901 per kg, stock 12577 kg of wheat, money 698, debt 611
+  mill A     0 workers, wage 13.86, price 11.609 per kg, stock 183 kg of flour, money 1280, debt 2058
+  mill B     0 workers, wage 13.29, price 12.245 per kg, stock 316 kg of flour, money 478, debt 2141
+  bakery A   0 workers, wage 19.45, price 6.556 per piece, stock 0 piece of bread, money 6, debt 1222
+  bakery B   0 workers, wage 13.45, price 6.484 per piece, stock 0 piece of bread, money 58, debt 0
+  woodcutter 0 workers, wage 19.07, price 0.046 per kg, stock 8500 kg of logs, money 0, debt 1130
+  sawmill    0 workers, wage 13.29, price 0.090 per kg, stock 20140 kg of firewood, money 0, debt 779
+  bank       0 workers, wage 19.07, lends at 5.0 % a year, owes the central bank 9264, money 5
+Money: 11000.00 at the start, 41514.24 at the end (37651.64 lent by the central bank, 7137.40 paid back to it)
+Debts at the end: State 21052, companies 8143 to the bank
+Bankruptcies: 8 (debts wiped out: 1840)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  45754
+  salaire minimum                         -
+  allocations familiales              20552
+  revenu universel                     6046
+
+Log: 106 lines in logs/grid_search/20261214_104153/runs/01100000101/seed_7/log_laws_7.csv

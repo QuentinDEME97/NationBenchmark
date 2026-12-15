@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01010010100/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01010010100/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01010010100/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      1 |      2 |       0 |    0 |      18 | 1.12 |  1.12 |  0.44 |  0.28 | 0.015 |      216 |  11174 |      0 |    105
+   2 |  33 |      2 |     28 |      28 |    0 |       8 | 1.12 |  1.11 |  0.44 |  0.28 | 0.006 |      292 |  11425 |      0 |    369
+   3 |  22 |      1 |     12 |      11 |    0 |       8 | 0.83 |  0.82 |  0.98 |  0.21 | 0.055 |      274 |  11266 |     38 |    181
+   4 |  19 |      2 |      5 |       3 |    0 |       8 | 0.97 |  0.98 |  0.38 |  0.24 | 0.006 |      841 |  11423 |     38 |    347
+   5 |  19 |      4 |      4 |       1 |    0 |       8 | 0.97 |  0.98 |  1.20 |  0.24 | 0.098 |      387 |  11324 |     38 |    265
+   6 |  16 |      1 |      4 |       3 |    0 |       8 | 0.85 |  0.86 |  0.60 |  0.21 | 0.037 |        0 |  11353 |    153 |    183
+   7 |  16 |      3 |      3 |       2 |    0 |       9 | 0.94 |  0.34 |  0.42 |  0.27 | 0.016 |        0 |  12350 |    897 |    451
+   8 |  13 |      1 |      4 |       4 |    0 |       7 | 5.28 |  1.28 |  2.31 |  1.53 | 0.045 |     2679 |  16423 |   2046 |   3030
+
+The nation has died out on day 2934.
+
+Companies at the end:
+  well       0 workers, wage 1.46, price 0.496 per L, stock 594 L of water, money 0, debt 10
+  salt works 0 workers, wage 1.46, price 14.793 per kg, stock 4 kg of salt, money 0, debt 39
+  farm       0 workers, wage 8.24, price 2.054 per kg, stock 7945 kg of wheat, money 0, debt 452
+  mill A     0 workers, wage 5.88, price 3.116 per kg, stock 148 kg of flour, money 336, debt 681
+  mill B     0 workers, wage 3.31, price 3.108 per kg, stock 174 kg of flour, money 243, debt 681
+  bakery A   0 workers, wage 11.76, price 1.607 per piece, stock 0 piece of bread, money 0, debt 563
+  bakery B   0 workers, wage 1.50, price 1.484 per piece, stock 0 piece of bread, money 19, debt 0
+  woodcutter 0 workers, wage 11.76, price 0.028 per kg, stock 6500 kg of logs, money 0, debt 698
+  sawmill    0 workers, wage 8.19, price 0.046 per kg, stock 11475 kg of firewood, money 152, debt 270
+  bank       0 workers, wage 9.65, lends at 5.0 % a year, owes the central bank 3868, money 7
+Money: 11000.00 at the start, 16782.82 at the end (7780.66 lent by the central bank, 1997.84 paid back to it)
+Debts at the end: State 2046, companies 3395 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  56464
+  contrat de travail                      -
+  TVA                                  5423
+  allocations familiales               9642
+
+Log: 98 lines in logs/grid_search/20261214_104153/runs/01010010100/seed_42/log_laws_42.csv

@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10001000110/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10001000110/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10001000110/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10001000110/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10001000110/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10001000110/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10001000110/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  57 |      1 |      4 |       4 |    0 |      19 | 1.00 |  1.00 |  0.39 |  0.25 | 0.015 |        0 |  26604 |  15770 |      0
+   2 |  54 |      5 |      8 |       6 |    0 |      14 | 1.01 |  1.01 |  0.39 |  0.25 | 0.005 |        0 |  39332 |  28823 |     48
+   3 |  41 |      3 |     16 |      11 |    0 |       9 | 1.01 |  0.99 |  0.39 |  0.25 | 0.004 |        0 |  50132 |  40031 |    329
+   4 |  42 |      4 |      3 |       2 |    0 |      14 | 0.85 |  0.85 |  0.51 |  0.21 | 0.004 |        0 |  59181 |  50074 |    240
+   5 |  30 |      2 |     14 |      14 |    0 |      11 | 0.49 |  0.49 |  0.21 |  0.12 | 0.004 |        0 |  63284 |  55198 |     81
+   6 |  23 |      2 |      9 |       6 |    0 |       7 | 0.72 |  0.71 |  0.28 |  0.18 | 0.003 |        0 |  66154 |  59149 |    137
+   7 |  18 |      4 |      9 |       3 |    1 |       7 | 0.84 |  0.70 |  0.33 |  0.21 | 0.075 |        0 |  69094 |  63145 |    304
+   8 |  12 |      0 |      6 |       5 |    0 |       5 | 6.47 |  1.04 |  0.46 |  0.30 | 0.103 |        0 |  72595 |  65517 |   2522
+
+The nation has died out on day 3043.
+
+Companies at the end:
+  well       0 workers, wage 3.69, price 0.436 per L, stock 809 L of water, money 66, debt 5
+  salt works 0 workers, wage 36.89, price 10.013 per kg, stock 65 kg of salt, money 164, debt 3
+  farm       0 workers, wage 1.41, price 0.352 per kg, stock 8115 kg of wheat, money 2804, debt 0
+  mill A     0 workers, wage 118.99, price 0.896 per kg, stock 274 kg of flour, money 18, debt 4805
+  mill B     0 workers, wage 3.48, price 0.541 per kg, stock 162 kg of flour, money 116, debt 31
+  bakery A   0 workers, wage 1.44, price 1.355 per piece, stock 0 piece of bread, money 34771, debt 0
+  bakery B   0 workers, wage 36.89, price 0.848 per piece, stock 0 piece of bread, money 33397, debt 0
+  woodcutter 0 workers, wage 118.99, price 0.286 per kg, stock 6500 kg of logs, money 7, debt 2929
+  sawmill    0 workers, wage 110.75, price 0.494 per kg, stock 8440 kg of firewood, money 0, debt 1599
+  bank       0 workers, wage 116.66, lends at 5.0 % a year, owes the central bank 9592, money 16
+Money: 11000.00 at the start, 79371.39 at the end (75722.24 lent by the central bank, 7350.84 paid back to it)
+Debts at the end: State 65520, companies 9372 to the bank
+Bankruptcies: 1 (debts wiped out: 191)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales               6889
+  impôt sur le revenu                  7549
+  allocations familiales              16760
+  allocation chômage                  55958
+
+Log: 102 lines in logs/grid_search/20261214_104153/runs/10001000110/seed_42/log_laws_42.csv

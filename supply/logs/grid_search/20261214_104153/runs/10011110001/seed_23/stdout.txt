@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10011110001/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10011110001/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011110001/seed_23/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011110001/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011110001/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10011110001/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  11 |      0 |     49 |      49 |    0 |      10 | 1.26 |  1.28 |  0.48 |  0.31 | 0.005 |      108 |  11000 |      0 |      0
+   2 |  10 |      2 |      3 |       2 |    0 |       8 | 1.55 |  1.49 |  0.75 |  0.39 | 0.007 |      162 |  11618 |      0 |    530
+   3 |  10 |      1 |      1 |       1 |    0 |       9 | 2.44 |  1.87 |  1.26 |  0.56 | 0.031 |      208 |  11813 |      0 |    650
+   4 |  12 |      2 |      0 |       0 |    0 |       9 | 7.83 |  2.58 |  3.18 |  0.84 | 0.165 |      469 |  14866 |      0 |   2802
+   5 |  12 |      0 |      0 |       0 |    0 |       6 | 4.89 |  2.33 |  1.62 |  0.84 | 2.912 |     2737 |  27669 |      0 |  11482
+   6 |  12 |      1 |      1 |       0 |    0 |       7 | 69.40 |  2.30 |  1.49 |  0.84 | 1.402 |    14913 | 117491 |      0 |  80937
+   7 |  12 |      1 |      1 |       0 |    0 |       7 | 440.63 |  2.41 |  1.49 |  0.84 | 9.096 |   112329 | 725664 |      0 | 542876
+
+The nation has died out on day 2707.
+
+Companies at the end:
+  well       0 workers, wage 21.56, price 3.323 per L, stock 661 L of water, money 14155, debt 0
+  salt works 0 workers, wage 22.43, price 47.710 per kg, stock 14 kg of salt, money 468, debt 0
+  farm       0 workers, wage 16.22, price 4.044 per kg, stock 11485 kg of wheat, money 2966, debt 0
+  mill A     0 workers, wage 7596.82, price 28.560 per kg, stock 242 kg of flour, money 4609, debt 421097
+  mill B     0 workers, wage 22.43, price 5.580 per kg, stock 357 kg of flour, money 783, debt 0
+  bakery A   0 workers, wage 7481.42, price 97.105 per piece, stock 0 piece of bread, money 0, debt 418507
+  bakery B   0 workers, wage 22.43, price 3.747 per piece, stock 0 piece of bread, money 15, debt 10
+  woodcutter 0 workers, wage 7596.82, price 18.232 per kg, stock 7500 kg of logs, money 2426, debt 412840
+  sawmill    0 workers, wage 21.14, price 22.605 per kg, stock 13395 kg of firewood, money 0, debt 35646
+  bank       0 workers, wage 7334.73, lends at 5.0 % a year, owes the central bank 1705133, money 67
+Money: 11000.00 at the start, 1698783.18 at the end (1708920.71 lent by the central bank, 21137.53 paid back to it)
+Debts at the end: State 0, companies 1288100 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              46130
+  contrat de travail                      -
+  impôt sur le revenu                368122
+  impôt sur la fortune              2370470
+  TVA                                 34892
+  revenu universel                  2708726
+
+Log: 91 lines in logs/grid_search/20261214_104153/runs/10011110001/seed_23/log_laws_23.csv

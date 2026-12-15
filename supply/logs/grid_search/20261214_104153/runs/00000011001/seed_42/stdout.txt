@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00000011001/laws.yaml:
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000011001/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00000011001/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  44 |      1 |     17 |      17 |    0 |      10 | 0.78 |  0.76 |  0.31 |  0.20 | 0.014 |        0 |  19181 |   8249 |      0
+   2 |  38 |      2 |      8 |       7 |    1 |      14 | 0.61 |  0.60 |  0.24 |  0.15 | 0.003 |        0 |  25446 |  14699 |     13
+   3 |  30 |      0 |      8 |       8 |    0 |      10 | 0.66 |  0.65 |  0.26 |  0.17 | 0.003 |        0 |  29665 |  19237 |     27
+   4 |  22 |      0 |      8 |       6 |    0 |       9 | 0.67 |  0.68 |  0.56 |  0.17 | 0.003 |        0 |  33034 |  22843 |    211
+   5 |  17 |      0 |      5 |       5 |    0 |       9 | 0.83 |  0.84 |  0.48 |  0.21 | 0.004 |        0 |  34919 |  25384 |     29
+   6 |  18 |      1 |      0 |       0 |    0 |       9 | 0.65 |  0.66 |  0.25 |  0.16 | 0.004 |        0 |  36628 |  27645 |      0
+   7 |  14 |      2 |      6 |       5 |    0 |      10 | 0.73 |  0.70 |  0.28 |  0.18 | 0.003 |        0 |  37854 |  29394 |     45
+   8 |  10 |      0 |      4 |       2 |    0 |      10 | 0.82 |  0.73 |  0.29 |  0.19 | 0.005 |        0 |  38265 |  30254 |    174
+   9 |   9 |      1 |      2 |       2 |    0 |       8 | 18.70 |  2.89 |  3.86 |  2.51 | 0.263 |        0 |  49142 |  30944 |   9704
+
+The nation has died out on day 3432.
+
+Companies at the end:
+  well       0 workers, wage 122.91, price 67.608 per L, stock 458 L of water, money 0, debt 5394
+  salt works 0 workers, wage 29.27, price 187.030 per kg, stock 0 kg of salt, money 263, debt 84
+  farm       0 workers, wage 22.28, price 5.556 per kg, stock 9210 kg of wheat, money 2315, debt 0
+  mill A     0 workers, wage 409.08, price 9.806 per kg, stock 72 kg of flour, money 0, debt 11346
+  mill B     0 workers, wage 22.28, price 8.616 per kg, stock 41 kg of flour, money 773, debt 787
+  bakery A   0 workers, wage 22.28, price 22.171 per piece, stock 0 piece of bread, money 19109, debt 0
+  bakery B   0 workers, wage 29.27, price 22.035 per piece, stock 0 piece of bread, money 9821, debt 0
+  woodcutter 0 workers, wage 322.56, price 0.774 per kg, stock 4000 kg of logs, money 204, debt 15260
+  sawmill    0 workers, wage 22.73, price 0.987 per kg, stock 9180 kg of firewood, money 1265, debt 191
+  bank       0 workers, wage 310.04, lends at 5.0 % a year, owes the central bank 41916, money 28
+Money: 11000.00 at the start, 80724.11 at the end (74021.93 lent by the central bank, 4297.83 paid back to it)
+Debts at the end: State 31897, companies 33062 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  TVA                                  4649
+  aide alimentaire                    32139
+  revenu universel                      634
+
+Log: 115 lines in logs/grid_search/20261214_104153/runs/00000011001/seed_42/log_laws_42.csv

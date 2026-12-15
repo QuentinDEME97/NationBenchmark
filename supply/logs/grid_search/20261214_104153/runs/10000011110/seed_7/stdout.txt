@@ -1,0 +1,87 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10000011110/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10000011110/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000011110/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000011110/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000011110/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10000011110/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      0 |      0 |       0 |    0 |      19 | 1.11 |  1.10 |  0.43 |  0.28 | 0.016 |        0 |  26900 |  16064 |      0
+   2 |  64 |      6 |      2 |       0 |    0 |      16 | 1.09 |  1.08 |  0.42 |  0.27 | 0.006 |        0 |  42624 |  32129 |     60
+   3 |  68 |      4 |      0 |       0 |    0 |      19 | 1.02 |  1.00 |  0.39 |  0.25 | 0.005 |        0 |  60522 |  50492 |    418
+   4 |  71 |      3 |      0 |       0 |    0 |      14 | 1.00 |  1.01 |  0.39 |  0.25 | 0.005 |        0 |  78113 |  69106 |    590
+   5 |  74 |      6 |      3 |       0 |    0 |      19 | 1.12 |  1.13 |  0.44 |  0.28 | 0.005 |        0 |  98547 |  91103 |    350
+   6 |  80 |      7 |      1 |       0 |    0 |      16 | 1.03 |  1.02 |  0.40 |  0.26 | 0.005 |        0 | 120942 | 115399 |    508
+   7 |  78 |      4 |      6 |       3 |    0 |      20 | 0.76 |  0.77 |  0.34 |  0.19 | 0.005 |        0 | 140215 | 136935 |    474
+   8 |  81 |      9 |      6 |       3 |    0 |      14 | 0.84 |  0.84 |  0.35 |  0.21 | 0.004 |        0 | 158349 | 157744 |    721
+   9 |  75 |      5 |     11 |       7 |    0 |      18 | 0.77 |  0.76 |  0.30 |  0.19 | 0.040 |        0 | 175156 | 178049 |    246
+  10 |  71 |      3 |      7 |       5 |    0 |      11 | 0.77 |  0.76 |  0.30 |  0.19 | 0.006 |        0 | 189738 | 196135 |    257
+  11 |  70 |      5 |      6 |       1 |    0 |      19 | 0.76 |  0.77 |  0.30 |  0.19 | 0.005 |        0 | 203451 | 213698 |    268
+  12 |  64 |      3 |      9 |       4 |    0 |      17 | 0.73 |  0.74 |  0.30 |  0.18 | 0.004 |        0 | 216164 | 230548 |    312
+  13 |  66 |      4 |      2 |       1 |    0 |       9 | 0.75 |  0.74 |  0.30 |  0.19 | 0.004 |        0 | 228482 | 247442 |    225
+  14 |  62 |      2 |      6 |       5 |    0 |      14 | 0.74 |  0.74 |  0.29 |  0.19 | 0.005 |        0 | 241570 | 265263 |    400
+  15 |  58 |      1 |      5 |       4 |    0 |      13 | 0.70 |  0.70 |  0.27 |  0.17 | 0.004 |        0 | 252386 | 281278 |    434
+  16 |  50 |      1 |      9 |       4 |    0 |      16 | 0.77 |  0.70 |  0.30 |  0.19 | 0.047 |        0 | 262330 | 296846 |    380
+  17 |  49 |      0 |      1 |       1 |    0 |       8 | 0.70 |  0.71 |  0.28 |  0.18 | 0.014 |        0 | 270703 | 310880 |    551
+  18 |  47 |      1 |      3 |       0 |    0 |      15 | 0.82 |  0.66 |  0.27 |  0.17 | 0.033 |        0 | 279322 | 325770 |    255
+  19 |  47 |      1 |      1 |       0 |    0 |      11 | 3.79 |  1.13 |  2.48 |  0.95 | 0.392 |        0 | 297782 | 341720 |   7518
+  20 |  47 |      0 |      0 |       0 |    0 |      16 | 1.29 |  0.75 |  1.04 |  0.24 | 0.182 |        0 | 302779 | 356890 |      0
+  21 |  44 |      1 |      4 |       1 |    1 |      12 | 0.74 |  0.70 |  0.27 |  0.17 | 0.029 |        0 | 308737 | 369775 |    268
+  22 |  41 |      0 |      3 |       2 |    0 |      13 | 0.69 |  0.67 |  0.27 |  0.17 | 0.046 |        0 | 314896 | 383570 |     98
+  23 |  37 |      0 |      4 |       1 |    0 |       8 | 0.74 |  0.75 |  0.29 |  0.18 | 0.011 |        0 | 321526 | 397818 |    121
+  24 |  37 |      0 |      0 |       0 |    0 |      12 | 0.76 |  0.77 |  0.29 |  0.19 | 0.007 |        0 | 328208 | 412506 |    150
+  25 |  37 |      0 |      0 |       0 |    0 |      12 | 0.76 |  0.73 |  0.30 |  0.19 | 0.004 |        0 | 333766 | 426232 |    191
+  26 |  35 |      1 |      3 |       0 |    0 |      10 | 0.74 |  0.75 |  0.29 |  0.19 | 0.004 |        0 | 337907 | 438847 |    146
+  27 |  35 |      2 |      2 |       2 |    0 |      12 | 0.70 |  0.70 |  0.27 |  0.17 | 0.004 |        0 | 343750 | 453385 |    195
+  28 |  34 |      1 |      2 |       2 |    0 |      10 | 0.72 |  0.73 |  0.30 |  0.18 | 0.005 |        0 | 348876 | 467482 |    200
+  29 |  35 |      2 |      1 |       0 |    0 |      11 | 0.76 |  0.77 |  0.31 |  0.19 | 0.004 |        0 | 354457 | 482373 |    149
+  30 |  35 |      2 |      2 |       0 |    0 |      14 | 0.74 |  0.73 |  0.29 |  0.18 | 0.005 |        0 | 359886 | 497410 |    148
+  31 |  37 |      2 |      0 |       0 |    0 |       9 | 0.75 |  0.74 |  0.29 |  0.19 | 0.005 |        0 | 364983 | 512361 |    193
+  32 |  38 |      2 |      1 |       0 |    0 |      13 | 0.69 |  0.69 |  0.27 |  0.17 | 0.004 |        0 | 369970 | 527655 |     48
+  33 |  38 |      3 |      3 |       0 |    0 |      10 | 0.75 |  0.75 |  0.29 |  0.19 | 0.004 |        0 | 375705 | 543900 |    152
+  34 |  37 |      1 |      2 |       1 |    0 |      12 | 0.75 |  0.76 |  0.29 |  0.19 | 0.005 |        0 | 381842 | 560877 |    155
+  35 |  38 |      2 |      1 |       1 |    0 |      13 | 0.73 |  0.74 |  0.29 |  0.18 | 0.006 |        0 | 387764 | 577923 |    210
+  36 |  39 |      4 |      3 |       3 |    0 |      11 | 0.72 |  0.73 |  0.28 |  0.18 | 0.004 |        0 | 393974 | 595651 |    154
+  37 |  33 |      1 |      7 |       4 |    0 |       6 | 0.77 |  0.75 |  0.30 |  0.19 | 0.004 |        0 | 399564 | 612944 |    331
+  38 |  35 |      2 |      0 |       0 |    0 |       9 | 0.59 |  0.58 |  0.23 |  0.15 | 0.005 |        0 | 404774 | 630589 |    225
+  39 |  33 |      2 |      4 |       2 |    0 |      13 | 0.64 |  0.63 |  0.25 |  0.16 | 0.005 |        0 | 409323 | 647699 |    156
+  40 |  34 |      2 |      1 |       0 |    0 |      10 | 0.71 |  0.64 |  0.60 |  0.19 | 0.008 |        0 | 413967 | 665085 |    430
+  41 |  37 |      4 |      1 |       0 |    0 |      13 | 0.68 |  0.64 |  0.41 |  0.17 | 0.035 |        0 | 418503 | 683028 |     86
+
+The nation has died out on day 15031.
+
+Companies at the end:
+  well       0 workers, wage 0.70, price 0.090 per L, stock 1493 L of water, money 1602, debt 0
+  salt works 0 workers, wage 0.70, price 3.260 per kg, stock 9 kg of salt, money 2910, debt 0
+  farm       0 workers, wage 1.44, price 0.360 per kg, stock 7503 kg of wheat, money 1, debt 0
+  mill A     0 workers, wage 0.70, price 0.546 per kg, stock 143 kg of flour, money 12924, debt 0
+  mill B     0 workers, wage 1.69, price 0.549 per kg, stock 329 kg of flour, money 0, debt 134
+  bakery A   0 workers, wage 1.53, price 0.467 per piece, stock 0 piece of bread, money 201328, debt 0
+  bakery B   0 workers, wage 0.74, price 0.681 per piece, stock 0 piece of bread, money 198469, debt 0
+  woodcutter 0 workers, wage 0.70, price 0.002 per kg, stock 8500 kg of logs, money 0, debt 13
+  sawmill    0 workers, wage 0.87, price 0.005 per kg, stock 27960 kg of firewood, money 292, debt 0
+  bank       0 workers, wage 1.66, lends at 5.0 % a year, owes the central bank 3236, money 0
+Money: 11000.00 at the start, 419343.81 at the end (704276.40 lent by the central bank, 295932.59 paid back to it)
+Debts at the end: State 683808, companies 147 to the bank
+Bankruptcies: 29 (debts wiped out: 9116)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              38315
+  TVA                                 37639
+  aide alimentaire                     5491
+  allocations familiales             240664
+  allocation chômage                 231258
+
+Log: 502 lines in logs/grid_search/20261214_104153/runs/10000011110/seed_7/log_laws_7.csv

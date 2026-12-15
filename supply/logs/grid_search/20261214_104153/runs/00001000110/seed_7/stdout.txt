@@ -1,0 +1,49 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001000110/laws.yaml:
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001000110/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  53 |      0 |      7 |       6 |    0 |      19 | 1.08 |  1.08 |  0.42 |  0.27 | 0.015 |        0 |  27992 |  17170 |      0
+   2 |  51 |      4 |      6 |       4 |    0 |       9 | 1.06 |  1.03 |  0.41 |  0.26 | 0.005 |        0 |  41639 |  31172 |     52
+   3 |  44 |      4 |     11 |       8 |    0 |      13 | 1.04 |  1.02 |  0.40 |  0.26 | 0.005 |        0 |  55762 |  46055 |     67
+   4 |  41 |      5 |      8 |       7 |    0 |      13 | 1.04 |  1.03 |  0.40 |  0.26 | 0.005 |        0 |  65421 |  56524 |    280
+   5 |  33 |      2 |     10 |       8 |    0 |      12 | 0.93 |  0.92 |  0.36 |  0.23 | 0.004 |        0 |  73076 |  65243 |    284
+   6 |  27 |      5 |     11 |       6 |    1 |       8 | 1.07 |  1.07 |  0.96 |  0.27 | 0.005 |        0 |  78210 |  71698 |    324
+   7 |  25 |      0 |      2 |       0 |    0 |       8 | 0.96 |  0.95 |  0.37 |  0.24 | 0.005 |        0 |  83844 |  78772 |    182
+   8 |  26 |      2 |      1 |       0 |    0 |      12 | 1.10 |  1.10 |  0.43 |  0.27 | 0.101 |        0 |  89034 |  85401 |    374
+
+The nation has died out on day 3024.
+
+Companies at the end:
+  well       0 workers, wage 2.81, price 0.178 per L, stock 0 L of water, money 73, debt 22
+  salt works 0 workers, wage 3.04, price 6.147 per kg, stock 39 kg of salt, money 190, debt 0
+  farm       0 workers, wage 3.29, price 0.820 per kg, stock 5858 kg of wheat, money 4759, debt 0
+  mill A     0 workers, wage 3.10, price 1.247 per kg, stock 227 kg of flour, money 329, debt 0
+  mill B     0 workers, wage 3.16, price 1.247 per kg, stock 117 kg of flour, money 126, debt 150
+  bakery A   0 workers, wage 3.22, price 0.782 per piece, stock 0 piece of bread, money 39997, debt 0
+  bakery B   0 workers, wage 1.27, price 1.202 per piece, stock 0 piece of bread, money 42957, debt 0
+  woodcutter 0 workers, wage 3.42, price 0.008 per kg, stock 2000 kg of logs, money 19, debt 75
+  sawmill    0 workers, wage 1.24, price 0.021 per kg, stock 14425 kg of firewood, money 705, debt 0
+  bank       0 workers, wage 3.35, lends at 5.0 % a year, owes the central bank 321, money 2
+Money: 11000.00 at the start, 89981.55 at the end (87548.30 lent by the central bank, 8566.75 paid back to it)
+Debts at the end: State 86470, companies 248 to the bank
+Bankruptcies: 2 (debts wiped out: 347)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                  6851
+  allocations familiales              25956
+  allocation chômage                  60128
+
+Log: 101 lines in logs/grid_search/20261214_104153/runs/00001000110/seed_7/log_laws_7.csv

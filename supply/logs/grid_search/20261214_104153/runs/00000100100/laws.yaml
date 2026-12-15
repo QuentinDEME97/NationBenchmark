@@ -1,0 +1,18 @@
+# Grid search, combinaison 00000100100 (généré depuis laws/grid_search/laws.yaml)
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+

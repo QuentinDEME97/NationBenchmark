@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01001000001/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - impôt sur le revenu
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000001/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01001000001/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      0 |      1 |       0 |    0 |      18 | 1.09 |  1.10 |  0.42 |  0.27 | 0.015 |       74 |  11220 |      0 |    153
+   2 |  53 |      7 |     13 |      13 |    0 |      16 | 0.94 |  0.93 |  0.37 |  0.23 | 0.006 |       64 |  11377 |      0 |    320
+   3 |  43 |      3 |     13 |      10 |    0 |       8 | 0.92 |  0.89 |  0.36 |  0.23 | 0.005 |       28 |  11569 |      0 |    389
+   4 |  42 |      4 |      5 |       3 |    0 |       8 | 0.80 |  0.81 |  0.32 |  0.21 | 0.005 |       24 |  11893 |      0 |    525
+   5 |  38 |      3 |      7 |       3 |    0 |      14 | 0.78 |  0.80 |  0.30 |  0.20 | 0.062 |      124 |  11649 |      0 |    136
+   6 |  42 |      6 |      2 |       0 |    0 |      12 | 0.82 |  0.81 |  0.32 |  0.20 | 0.032 |       40 |  11850 |      0 |    348
+   7 |  29 |      3 |     16 |      13 |    0 |      10 | 1.01 |  1.00 |  0.40 |  0.25 | 0.020 |       37 |  12173 |      0 |    516
+   8 |  30 |      2 |      1 |       0 |    0 |      11 | 1.01 |  1.01 |  1.03 |  0.25 | 0.006 |       43 |  11990 |      0 |    190
+   9 |  30 |      5 |      5 |       4 |    0 |      13 | 0.88 |  0.87 |  0.34 |  0.22 | 0.105 |       43 |  12033 |      0 |    243
+  10 |  25 |      2 |      7 |       3 |    0 |       8 | 0.92 |  0.92 |  1.23 |  0.26 | 0.055 |       30 |  11852 |      0 |     64
+  11 |  20 |      2 |      7 |       6 |    1 |       9 | 1.04 |  1.05 |  0.40 |  0.26 | 0.034 |       35 |  11916 |      0 |    131
+  12 |  21 |      2 |      1 |       0 |    0 |       8 | 0.98 |  0.98 |  1.42 |  0.26 | 0.013 |       30 |  11946 |      0 |    167
+  13 |  22 |      1 |      0 |       0 |    0 |      11 | 1.10 |  1.07 |  0.44 |  0.27 | 0.108 |       45 |  11902 |      0 |    126
+  14 |  22 |      1 |      1 |       0 |    0 |      12 | 1.25 |  1.16 |  2.58 |  0.42 | 0.080 |       57 |  12227 |      0 |    416
+
+The nation has died out on day 5284.
+
+Companies at the end:
+  well       0 workers, wage 2.70, price 0.403 per L, stock 1236 L of water, money 11, debt 7
+  salt works 0 workers, wage 2.61, price 9.250 per kg, stock 24 kg of salt, money 0, debt 18
+  farm       0 workers, wage 16.52, price 4.119 per kg, stock 2190 kg of wheat, money 920, debt 1344
+  mill A     0 workers, wage 2.61, price 6.221 per kg, stock 279 kg of flour, money 701, debt 490
+  mill B     0 workers, wage 2.70, price 6.221 per kg, stock 421 kg of flour, money 189, debt 423
+  bakery A   0 workers, wage 2.66, price 2.650 per piece, stock 0 piece of bread, money 11, debt 26
+  bakery B   0 workers, wage 2.70, price 2.651 per piece, stock 0 piece of bread, money 31, debt 20
+  woodcutter 0 workers, wage 21.80, price 0.052 per kg, stock 7000 kg of logs, money 0, debt 1072
+  sawmill    0 workers, wage 2.70, price 0.069 per kg, stock 17990 kg of firewood, money 0, debt 21
+  bank       0 workers, wage 21.37, lends at 5.0 % a year, owes the central bank 4467, money 0
+Money: 11000.00 at the start, 16148.84 at the end (9321.06 lent by the central bank, 4172.22 paid back to it)
+Debts at the end: State 0, companies 3422 to the bank
+Bankruptcies: 5 (debts wiped out: 810)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                 130782
+  impôt sur le revenu                 11832
+  revenu universel                    14439
+
+Log: 177 lines in logs/grid_search/20261214_104153/runs/01001000001/seed_7/log_laws_7.csv

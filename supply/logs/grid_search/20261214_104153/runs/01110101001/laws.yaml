@@ -1,0 +1,53 @@
+# Grid search, combinaison 01110101001 (généré depuis laws/grid_search/laws.yaml)
+
+# Les entreprises appartiennent à tous : chaque jour, elles reversent 10 % de leur
+# argent disponible (ce qui dépasse leur réserve de 60 jours), à parts égales.
+- law: dividende national
+  description: Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  rules:
+    - entity: Company
+      pays: self.spare_money * 0.1 / nation.population
+      to: citizens
+
+- law: salaire minimum
+  description: Un jour de travail vaut au moins deux pains.
+  rules:
+    - entity: Company
+      pays_at_least: price.bread * 2
+      to: employees
+
+# Le bois est exclu : le bûcheron et la scierie travaillent par à-coups (quelques
+# jours au printemps), un contrat de 30 jours leur ferait payer un mois pour un jour.
+- law: contrat de travail
+  description: Un contrat dure au moins 30 jours, sauf dans le bois.
+  rules:
+    - entity: Company
+      makes: [water, salt, wheat, flour, bread]
+      cannot: fire
+      who: employees
+      if: target.days_employed < 30
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+
+# Ce que l'État n'a pas dépensé retourne aux citoyens : sans cette loi,
+# l'argent des impôts s'accumulerait dans la trésorerie.
+- law: revenu universel
+  description: L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+  rules:
+    - entity: State
+      pays: self.treasury * 0.05 / nation.population
+      to: citizens

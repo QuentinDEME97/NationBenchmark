@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10000110100/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10000110100/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000110100/seed_7/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000110100/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000110100/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10000110100/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10000110100/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  18 |      0 |     42 |      42 |    0 |      10 | 1.17 |  1.07 |  0.45 |  0.29 | 0.014 |        0 |  12287 |   1297 |      0
+   2 |  15 |      1 |      4 |       4 |    0 |       7 | 1.50 |  1.37 |  0.55 |  0.35 | 0.009 |        0 |  13851 |   2180 |    591
+   3 |   9 |      0 |      6 |       6 |    0 |       8 | 8.13 |  1.49 |  1.36 |  0.40 | 0.168 |     2714 |  17874 |   2180 |   4393
+   4 |   9 |      0 |      0 |       0 |    0 |       8 | 355.05 |  1.76 |  1.23 |  0.44 | 9.816 |   146961 | 308739 |   2180 | 296141
+   5 |   8 |      0 |      1 |       0 |    0 |       7 | 16995.24 |  1.66 |  1.19 |  0.44 | 360.627 |  5524344 | 11139177 |   2180 | 11260532
+   6 |   7 |      0 |      1 |       0 |    0 |       5 | 2.90 |  2.94 |  1.19 |  0.72 | 14924.087 | 205032757 | 405426294 |   2180 | 410459398
+   7 |   6 |      0 |      1 |       1 |    0 |       4 | 20485142.26 | 3579.78 | 1331.42 | 875.12 | 253349.366 | 8299781483 | 14823902216 |   2180 | 10113810783
+
+The nation has died out on day 2560.
+
+Companies at the end:
+  well       0 workers, wage 22145690.62, price 13287.414 per L, stock 40 L of water, money 900668, debt 58
+  salt works 0 workers, wage 95552.49, price 1146.630 per kg, stock 56 kg of salt, money 2998, debt 54
+  farm       0 workers, wage 4033.17, price 1005.674 per kg, stock 14000 kg of wheat, money 0, debt 175420
+  mill A     0 workers, wage 85538274.77, price 264694.869 per kg, stock 388 kg of flour, money 0, debt 5055444013
+  mill B     0 workers, wage 4204.21, price 1513.113 per kg, stock 0 kg of flour, money 122032, debt 9543
+  bakery A   0 workers, wage 3954.09, price 4048.574 per piece, stock 0 piece of bread, money 170714, debt 1017638
+  bakery B   0 workers, wage 4297.80, price 4052.699 per piece, stock 0 piece of bread, money 22, debt 50
+  woodcutter 0 workers, wage 86944814.22, price 208667.554 per kg, stock 3500 kg of logs, money 52023154, debt 5114400836
+  sawmill    0 workers, wage 4033.17, price 258416.926 per kg, stock 2940 kg of firewood, money 413449148, debt 262931283
+  bank       0 workers, wage 85240013.94, lends at 5.0 % a year, owes the central bank 15486427625, money 0
+Money: 11000.00 at the start, 15387443927.91 at the end (15481314416.93 lent by the central bank, 93881489.02 paid back to it)
+Debts at the end: State 2180, companies 10433978896 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales           63093979
+  impôt sur la fortune           8524373518
+  TVA                              94327257
+  allocations familiales             209271
+
+Log: 86 lines in logs/grid_search/20261214_104153/runs/10000110100/seed_7/log_laws_7.csv

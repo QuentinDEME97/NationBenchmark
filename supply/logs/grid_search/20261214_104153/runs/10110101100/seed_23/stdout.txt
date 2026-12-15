@@ -1,0 +1,73 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10110101100/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10110101100/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101100/seed_23/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101100/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101100/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10110101100/seed_23/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10110101100/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  48 |      0 |     12 |      10 |    0 |      11 | 1.64 |  0.83 |  0.64 |  0.41 | 0.015 |        0 |  17080 |   5778 |    240
+   2 |  41 |      1 |      8 |       7 |    0 |       9 | 1.26 |  0.63 |  0.49 |  0.31 | 0.006 |        0 |  20808 |   9482 |    431
+   3 |  37 |      2 |      6 |       4 |    0 |      14 | 1.30 |  0.65 |  1.22 |  0.32 | 0.007 |        0 |  23721 |  12543 |    519
+   4 |  38 |      1 |      0 |       0 |    0 |       8 | 1.33 |  0.66 |  0.81 |  0.33 | 0.140 |        0 |  25107 |  13931 |    534
+   5 |  32 |      5 |     11 |       5 |    1 |      13 | 1.36 |  0.67 |  0.54 |  0.34 | 0.010 |        0 |  28238 |  17438 |    278
+   6 |  31 |      3 |      4 |       2 |    1 |       8 | 1.43 |  0.71 |  0.55 |  0.36 | 0.157 |        0 |  30049 |  19320 |    568
+   7 |  31 |      4 |      4 |       4 |    0 |      13 | 1.35 |  0.68 |  0.52 |  0.34 | 0.011 |        0 |  32984 |  22630 |    408
+   8 |  29 |      1 |      3 |       2 |    0 |      10 | 1.32 |  0.67 |  0.51 |  0.33 | 0.068 |        0 |  34051 |  24059 |    295
+   9 |  28 |      3 |      4 |       2 |    1 |      11 | 1.34 |  0.67 |  0.53 |  0.33 | 0.009 |        0 |  36317 |  26635 |    319
+  10 |  29 |      2 |      1 |       0 |    0 |      13 | 1.18 |  0.59 |  0.46 |  0.29 | 0.107 |        0 |  37817 |  28466 |    309
+  11 |  29 |      1 |      1 |       0 |    0 |      10 | 1.30 |  0.66 |  0.52 |  0.32 | 0.018 |        0 |  39236 |  30486 |    296
+  12 |  29 |      3 |      3 |       0 |    0 |      10 | 1.45 |  0.72 |  0.56 |  0.36 | 0.012 |        0 |  40660 |  32322 |    293
+  13 |  28 |      0 |      1 |       0 |    0 |      13 | 1.46 |  0.72 |  0.56 |  0.36 | 0.013 |        0 |  42130 |  34016 |    533
+  14 |  28 |      1 |      1 |       0 |    0 |       9 | 1.50 |  0.74 |  0.57 |  0.37 | 0.085 |        0 |  43363 |  35680 |    790
+  15 |  28 |      1 |      1 |       0 |    0 |      11 | 1.51 |  0.76 |  0.58 |  0.38 | 0.056 |        0 |  45965 |  39204 |    352
+  16 |  26 |      2 |      4 |       2 |    0 |      10 | 1.65 |  0.77 |  0.64 |  0.41 | 0.026 |        0 |  47582 |  40925 |    604
+  17 |  25 |      0 |      1 |       0 |    0 |       9 | 1.36 |  0.66 |  0.53 |  0.34 | 0.019 |        0 |  47864 |  41768 |    596
+  18 |  25 |      1 |      1 |       0 |    0 |      10 | 1.56 |  0.76 |  0.60 |  0.39 | 0.040 |        0 |  48561 |  43263 |    281
+  19 |  23 |      0 |      2 |       1 |    0 |      10 | 1.72 |  0.84 |  0.67 |  0.43 | 0.024 |        0 |  49253 |  44488 |    643
+  20 |  23 |      0 |      0 |       0 |    0 |       9 | 6.74 |  2.27 |  3.22 |  2.01 | 0.071 |        0 |  53096 |  45282 |   3991
+  21 |  23 |      0 |      0 |       0 |    0 |       7 | 7.48 |  3.00 |  5.04 |  2.60 | 0.226 |     8685 |  60183 |  45282 |   8792
+  22 |  22 |      0 |      1 |       0 |    1 |      12 | 6.22 |  1.95 |  2.62 |  1.69 | 1.111 |     4442 |  55173 |  45282 |   1071
+  23 |  21 |      0 |      1 |       0 |    0 |       6 | 12.75 |  5.51 | 11.35 |  2.85 | 0.531 |    28181 |  69930 |  45282 |  12785
+
+The nation has died out on day 8644.
+
+Companies at the end:
+  well       0 workers, wage 70.83, price 24.563 per L, stock 1373 L of water, money 0, debt 472
+  salt works 0 workers, wage 62.28, price 603.191 per kg, stock 75 kg of salt, money 0, debt 494
+  farm       0 workers, wage 117.27, price 29.241 per kg, stock 10942 kg of wheat, money 1128, debt 9017
+  mill A     0 workers, wage 113.95, price 44.454 per kg, stock 128 kg of flour, money 9804, debt 7800
+  mill B     0 workers, wage 128.36, price 44.498 per kg, stock 0 kg of flour, money 0, debt 14508
+  bakery A   0 workers, wage 62.28, price 29.756 per piece, stock 0 piece of bread, money 495, debt 0
+  bakery B   0 workers, wage 62.28, price 29.756 per piece, stock 0 piece of bread, money 60, debt 3592
+  woodcutter 0 workers, wage 127.24, price 0.325 per kg, stock 8500 kg of logs, money 86, debt 7634
+  sawmill    0 workers, wage 67.41, price 0.619 per kg, stock 32835 kg of firewood, money 0, debt 4565
+  bank       0 workers, wage 127.24, lends at 5.0 % a year, owes the central bank 55714, money 50
+Money: 11000.00 at the start, 106242.06 at the end (124217.73 lent by the central bank, 28975.67 paid back to it)
+Debts at the end: State 45282, companies 48082 to the bank
+Bankruptcies: 16 (debts wiped out: 8963)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              65017
+  salaire minimum                         -
+  contrat de travail                      -
+  impôt sur la fortune                91356
+  aide alimentaire                    41325
+  allocations familiales             113300
+
+Log: 289 lines in logs/grid_search/20261214_104153/runs/10110101100/seed_23/log_laws_23.csv

@@ -1,0 +1,55 @@
+# Grid search, combinaison 11000101110 (généré depuis laws/grid_search/laws.yaml)
+
+# Nouvelle loi. Payées chaque jour sur la masse salariale, comme les salaires.
+# La banque est exclue : elle ne paie déjà pas son banquier.
+- law: cotisations patronales
+  description: Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  rules:
+    - entity: Company
+      makes: [water, salt, wheat, flour, bread, logs, firewood]
+      pays: self.wage * self.employees * 0.25
+      to: State
+
+# Les entreprises appartiennent à tous : chaque jour, elles reversent 10 % de leur
+# argent disponible (ce qui dépasse leur réserve de 60 jours), à parts égales.
+- law: dividende national
+  description: Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  rules:
+    - entity: Company
+      pays: self.spare_money * 0.1 / nation.population
+      to: citizens
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+
+# Nouvelle loi. Peu d'adultes travaillent (une cinquantaine pour 300 habitants à
+# l'an 100) : elle touche la plupart des adultes.
+- law: allocation chômage
+  description: Un pain par jour pour chaque adulte sans emploi.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: adults
+      if: not target.employed
+

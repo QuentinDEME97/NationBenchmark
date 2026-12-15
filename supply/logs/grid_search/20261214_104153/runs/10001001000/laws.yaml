@@ -1,0 +1,26 @@
+# Grid search, combinaison 10001001000 (généré depuis laws/grid_search/laws.yaml)
+
+# Nouvelle loi. Payées chaque jour sur la masse salariale, comme les salaires.
+# La banque est exclue : elle ne paie déjà pas son banquier.
+- law: cotisations patronales
+  description: Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  rules:
+    - entity: Company
+      makes: [water, salt, wheat, flour, bread, logs, firewood]
+      pays: self.wage * self.employees * 0.25
+      to: State
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread
+

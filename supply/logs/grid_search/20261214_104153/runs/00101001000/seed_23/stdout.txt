@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00101001000/laws.yaml:
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - impôt sur le revenu
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101001000/seed_23/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00101001000/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  42 |      1 |     19 |      17 |    0 |       9 | 1.62 |  0.82 |  0.65 |  0.42 | 0.015 |        0 |  17513 |   6329 |    132
+   2 |  37 |      1 |      6 |       5 |    0 |      12 | 1.53 |  0.77 |  0.59 |  0.38 | 0.007 |        0 |  23470 |  12251 |    364
+   3 |  34 |      1 |      4 |       3 |    1 |       7 | 1.45 |  0.72 |  0.77 |  0.36 | 0.008 |        0 |  28047 |  16812 |    680
+   4 |  32 |      2 |      4 |       2 |    1 |      13 | 1.44 |  0.73 |  0.61 |  0.36 | 0.008 |        0 |  32404 |  21219 |    687
+   5 |  25 |      0 |      7 |       6 |    1 |      13 | 1.23 |  0.62 |  0.48 |  0.31 | 0.084 |        0 |  34061 |  23361 |    378
+   6 |  21 |      1 |      5 |       4 |    0 |       8 | 1.22 |  0.60 |  0.48 |  0.30 | 0.008 |        0 |  34907 |  24795 |    277
+   7 |  19 |      0 |      2 |       2 |    0 |       8 | 1.28 |  0.63 |  1.05 |  0.32 | 0.009 |        0 |  36098 |  26112 |    496
+   8 |  22 |      3 |      0 |       0 |    0 |       7 | 1.63 |  0.82 |  0.69 |  0.41 | 0.131 |        0 |  36888 |  27311 |    605
+   9 |  18 |      0 |      4 |       4 |    0 |      12 | 1.84 |  0.85 |  0.66 |  0.43 | 0.011 |       -0 |  37940 |  28811 |    436
+
+The nation has died out on day 3647.
+
+Companies at the end:
+  well       0 workers, wage 1.83, price 0.415 per L, stock 792 L of water, money 31, debt 4
+  salt works 0 workers, wage 1.86, price 14.089 per kg, stock 26 kg of salt, money 1, debt 16
+  farm       0 workers, wage 1.86, price 0.465 per kg, stock 7950 kg of wheat, money 7068, debt 0
+  mill A     0 workers, wage 7.87, price 0.725 per kg, stock 0 kg of flour, money 0, debt 369
+  mill B     0 workers, wage 3.80, price 0.776 per kg, stock 0 kg of flour, money 301, debt 0
+  bakery A   0 workers, wage 1.86, price 0.786 per piece, stock 0 piece of bread, money 13774, debt 0
+  bakery B   0 workers, wage 1.86, price 0.789 per piece, stock 0 piece of bread, money 13245, debt 0
+  woodcutter 0 workers, wage 12.02, price 0.044 per kg, stock 2000 kg of logs, money 0, debt 1125
+  sawmill    0 workers, wage 1.83, price 0.061 per kg, stock 22905 kg of firewood, money 474, debt 1078
+  bank       0 workers, wage 11.78, lends at 5.0 % a year, owes the central bank 3622, money 0
+Money: 11000.00 at the start, 40920.16 at the end (34684.53 lent by the central bank, 4764.37 paid back to it)
+Debts at the end: State 28811, companies 2592 to the bank
+Bankruptcies: 4 (debts wiped out: 1041)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  salaire minimum                         -
+  impôt sur le revenu                 10950
+  aide alimentaire                    36138
+
+Log: 122 lines in logs/grid_search/20261214_104153/runs/00101001000/seed_23/log_laws_23.csv

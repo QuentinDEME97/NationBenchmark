@@ -1,0 +1,48 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01110010000/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01110010000/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01110010000/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  31 |      1 |     30 |      29 |    0 |      17 | 2.24 |  1.12 |  0.88 |  0.56 | 0.010 |     1549 |  11567 |      0 |    431
+   2 |  12 |      1 |     20 |      19 |    0 |       9 | 2.66 |  1.32 |  1.35 |  0.87 | 0.018 |     3092 |  13189 |      0 |   1896
+
+The nation has died out on day 838.
+
+Companies at the end:
+  well       0 workers, wage 3.24, price 1.522 per L, stock 1329 L of water, money 0, debt 113
+  salt works 0 workers, wage 3.43, price 41.214 per kg, stock 96 kg of salt, money 1, debt 89
+  farm       0 workers, wage 3.24, price 0.807 per kg, stock 28338 kg of wheat, money 239, debt 0
+  mill A     0 workers, wage 3.36, price 2.085 per kg, stock 35 kg of flour, money 3, debt 423
+  mill B     0 workers, wage 3.48, price 2.164 per kg, stock 380 kg of flour, money 10, debt 587
+  bakery A   0 workers, wage 3.37, price 1.628 per piece, stock 0 piece of bread, money 35, debt 0
+  bakery B   0 workers, wage 3.24, price 1.598 per piece, stock 0 piece of bread, money 0, debt 147
+  woodcutter 0 workers, wage 3.44, price 0.008 per kg, stock 9000 kg of logs, money 2, debt 192
+  sawmill    0 workers, wage 3.37, price 0.026 per kg, stock 69000 kg of firewood, money 0, debt 368
+  bank       0 workers, wage 3.30, lends at 5.0 % a year, owes the central bank 2112, money 2
+Money: 11000.00 at the start, 13692.75 at the end (2825.20 lent by the central bank, 132.45 paid back to it)
+Debts at the end: State 0, companies 1918 to the bank
+Bankruptcies: 2 (debts wiped out: 629)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  18748
+  salaire minimum                         -
+  contrat de travail                      -
+  TVA                                  2120
+
+Log: 28 lines in logs/grid_search/20261214_104153/runs/01110010000/seed_42/log_laws_42.csv

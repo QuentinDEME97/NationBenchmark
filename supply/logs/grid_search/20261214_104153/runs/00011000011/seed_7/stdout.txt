@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00011000011/laws.yaml:
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00011000011/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00011000011/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  46 |      0 |     14 |      13 |    0 |      13 | 1.06 |  1.06 |  0.41 |  0.26 | 0.015 |        0 |  25466 |  14614 |      0
+   2 |  41 |      5 |     10 |       7 |    0 |      12 | 1.16 |  1.15 |  0.45 |  0.29 | 0.005 |        0 |  37173 |  26605 |     57
+   3 |  29 |      3 |     15 |      14 |    0 |       9 | 1.38 |  1.35 |  0.54 |  0.35 | 0.006 |        0 |  46173 |  35900 |    371
+   4 |  23 |      4 |     10 |      10 |    0 |      10 | 1.48 |  1.50 |  1.26 |  0.37 | 0.006 |        0 |  54019 |  44866 |     59
+   5 |  13 |      1 |     11 |      11 |    0 |       8 | 1.32 |  1.25 |  0.57 |  0.33 | 0.007 |        0 |  58563 |  50252 |    161
+   6 |   6 |      1 |      8 |       7 |    0 |       6 | 1.34 |  1.19 |  0.52 |  0.33 | 0.019 |        0 |  59693 |  52170 |    397
+   7 |   6 |      0 |      0 |       0 |    0 |       6 | 7.35 |  7.48 | 15.95 |  1.83 | 14.639 |        0 |  60619 |  53092 |   1474
+
+The nation has died out on day 2851.
+
+Companies at the end:
+  well       0 workers, wage 399.94, price 260.217 per L, stock 153 L of water, money 7016, debt 2288
+  salt works 0 workers, wage 432325.20, price 28616.549 per kg, stock 52 kg of salt, money 0, debt 17299917
+  farm       0 workers, wage 399.94, price 99.725 per kg, stock 6435 kg of wheat, money 9452, debt 0
+  mill A     0 workers, wage 467962.70, price 1593.309 per kg, stock 380 kg of flour, money 58111, debt 12716149
+  mill B     0 workers, wage 2852.73, price 164.251 per kg, stock 0 kg of flour, money 50839, debt 13780
+  bakery A   0 workers, wage 399.94, price 367.752 per piece, stock 0 piece of bread, money 15333, debt 0
+  bakery B   0 workers, wage 399.94, price 372.107 per piece, stock 0 piece of bread, money 23867, debt 0
+  woodcutter 0 workers, wage 537542.04, price 1290.101 per kg, stock 3000 kg of logs, money 0, debt 4457250
+  sawmill    0 workers, wage 399.94, price 1598.153 per kg, stock 11940 kg of firewood, money 0, debt 59159
+  bank       0 workers, wage 527002.00, lends at 5.0 % a year, owes the central bank 34431356, money 34499
+Money: 11000.00 at the start, 34389710.18 at the end (34477734.87 lent by the central bank, 99024.69 paid back to it)
+Debts at the end: State 53092, companies 34548542 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  contrat de travail                      -
+  impôt sur le revenu               6900867
+  allocation chômage                  54580
+  revenu universel                  5360209
+
+Log: 96 lines in logs/grid_search/20261214_104153/runs/00011000011/seed_7/log_laws_7.csv

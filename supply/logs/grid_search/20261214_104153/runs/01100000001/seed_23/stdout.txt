@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01100000001/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01100000001/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01100000001/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  39 |      0 |     21 |      19 |    0 |      18 | 2.12 |  1.06 |  0.83 |  0.53 | 0.009 |        7 |  11711 |      0 |    582
+   2 |  28 |      4 |     15 |      14 |    0 |       9 | 2.43 |  1.19 |  2.30 |  0.60 | 0.011 |        2 |  11776 |      0 |    503
+   3 |  20 |      4 |     12 |      11 |    0 |       9 | 2.22 |  1.07 |  0.87 |  0.55 | 0.060 |        1 |  12210 |      0 |    799
+   4 |  20 |      4 |      4 |       3 |    0 |       8 | 2.33 |  1.15 |  1.16 |  0.58 | 0.027 |        0 |  12103 |      0 |    710
+   5 |  22 |      2 |      0 |       0 |    0 |       8 | 2.45 |  1.24 |  1.95 |  0.61 | 0.286 |        0 |  12384 |      0 |    874
+   6 |  22 |      2 |      2 |       0 |    0 |      11 | 2.43 |  1.20 |  0.94 |  0.61 | 0.217 |        0 |  12679 |      0 |    722
+   7 |  20 |      3 |      5 |       5 |    0 |       6 | 2.36 |  1.19 |  1.55 |  0.59 | 0.151 |        0 |  12681 |      0 |    741
+   8 |  21 |      2 |      1 |       1 |    0 |       6 | 2.33 |  1.15 |  0.91 |  0.59 | 0.062 |        1 |  13580 |      0 |   1158
+
+The nation has died out on day 3185.
+
+Companies at the end:
+  well       0 workers, wage 6.51, price 2.040 per L, stock 1448 L of water, money 0, debt 74
+  salt works 0 workers, wage 6.51, price 55.231 per kg, stock 69 kg of salt, money 0, debt 46
+  farm       0 workers, wage 15.19, price 3.787 per kg, stock 8327 kg of wheat, money 678, debt 0
+  mill A     0 workers, wage 6.51, price 5.732 per kg, stock 306 kg of flour, money 454, debt 0
+  mill B     0 workers, wage 7.61, price 5.735 per kg, stock 203 kg of flour, money 23, debt 530
+  bakery A   0 workers, wage 13.51, price 3.382 per piece, stock 0 piece of bread, money 5, debt 720
+  bakery B   0 workers, wage 6.64, price 3.300 per piece, stock 0 piece of bread, money 45, debt 0
+  woodcutter 0 workers, wage 15.52, price 0.037 per kg, stock 6000 kg of logs, money 7, debt 627
+  sawmill    0 workers, wage 15.03, price 0.065 per kg, stock 12845 kg of firewood, money 0, debt 368
+  bank       0 workers, wage 15.22, lends at 5.0 % a year, owes the central bank 2770, money 5
+Money: 11000.00 at the start, 15027.53 at the end (8682.48 lent by the central bank, 4654.95 paid back to it)
+Debts at the end: State 0, companies 2364 to the bank
+Bankruptcies: 7 (debts wiped out: 1429)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  50681
+  salaire minimum                         -
+  revenu universel                     6417
+
+Log: 107 lines in logs/grid_search/20261214_104153/runs/01100000001/seed_23/log_laws_23.csv

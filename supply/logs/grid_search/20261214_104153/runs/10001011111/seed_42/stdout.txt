@@ -1,0 +1,71 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10001011111/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - impôt sur le revenu
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10001011111/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10001011111/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10001011111/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      1 |      1 |       0 |    0 |      18 | 1.14 |  1.14 |  0.44 |  0.29 | 0.015 |        0 |  25980 |  15133 |      0
+   2 |  61 |      3 |      2 |       1 |    0 |      14 | 1.14 |  1.12 |  0.44 |  0.28 | 0.007 |        0 |  41319 |  30742 |    110
+   3 |  61 |      3 |      3 |       1 |    0 |      12 | 0.98 |  0.96 |  0.42 |  0.25 | 0.005 |        0 |  58140 |  48071 |    386
+   4 |  66 |      6 |      1 |       0 |    0 |      18 | 0.95 |  0.97 |  0.39 |  0.25 | 0.004 |        0 |  72512 |  63419 |    312
+   5 |  61 |      0 |      5 |       0 |    0 |      18 | 0.95 |  0.96 |  0.38 |  0.24 | 0.004 |        0 |  86157 |  78256 |    272
+   6 |  64 |      5 |      2 |       2 |    0 |      14 | 0.94 |  0.95 |  0.37 |  0.23 | 0.005 |        0 | 101066 |  94617 |    323
+   7 |  63 |      2 |      3 |       2 |    0 |      11 | 0.95 |  0.96 |  0.38 |  0.24 | 0.005 |        0 | 116805 | 112333 |    189
+   8 |  63 |      5 |      5 |       0 |    0 |      15 | 0.94 |  0.92 |  0.40 |  0.23 | 0.005 |        0 | 132440 | 129987 |    585
+   9 |  60 |      6 |      9 |       7 |    0 |      17 | 0.89 |  0.88 |  0.36 |  0.22 | 0.091 |        0 | 147162 | 147310 |    448
+  10 |  56 |      2 |      6 |       5 |    0 |      11 | 0.69 |  0.69 |  0.33 |  0.17 | 0.006 |        0 | 158210 | 161269 |    337
+  11 |  55 |      4 |      5 |       2 |    0 |      15 | 0.72 |  0.71 |  0.28 |  0.18 | 0.005 |        0 | 167843 | 174179 |    184
+  12 |  51 |      1 |      5 |       3 |    0 |      13 | 0.71 |  0.71 |  0.28 |  0.18 | 0.003 |        0 | 176667 | 186258 |    364
+  13 |  47 |      2 |      6 |       5 |    0 |      16 | 0.78 |  0.77 |  0.31 |  0.20 | 0.042 |        0 | 186034 | 199166 |    506
+  14 |  41 |      0 |      6 |       5 |    1 |       8 | 0.73 |  0.73 |  0.37 |  0.18 | 0.004 |        0 | 193348 | 210587 |    249
+  15 |  32 |      2 |     11 |       9 |    0 |      12 | 0.74 |  0.73 |  0.28 |  0.19 | 0.073 |        0 | 201268 | 222538 |    319
+  16 |  27 |      0 |      5 |       4 |    0 |       8 | 19.48 |  6.22 | 11.95 |  7.76 | 0.196 |        0 | 224359 | 237334 |  10549
+  17 |  26 |      0 |      1 |       0 |    1 |       7 | 13.70 |  6.67 | 11.95 |  7.76 | 2.851 |        0 | 401834 | 248885 | 130039
+  18 |  25 |      0 |      1 |       0 |    0 |       8 | 2009.34 |  6.66 | 11.95 |  7.76 | 40.386 |   156435 | 1996599 | 248885 | 1367737
+  19 |  25 |      0 |      0 |       0 |    0 |       8 | 91276.00 |  8.65 | 16.41 | 10.65 | 1670.980 |  2707194 | 54073164 | 248885 | 54102609
+  20 |  23 |      0 |      2 |       0 |    2 |       8 | 4595983.20 | 13.73 | 28.00 | 18.17 | 69151.355 | 229645431 | 3505811631 | 248885 | 2743060001
+  21 |  23 |      0 |      0 |       0 |    0 |       8 | 2442997.66 | 24.19 | 51.73 | 33.58 | 97302.908 | 132937881 | 4320364805 | 248885 | 2306671935
+  22 |  23 |      0 |      0 |       0 |    0 |      10 | 1452645.04 | 31.57 | 68.91 | 44.73 | 183479.126 | 243451313 | 5200764096 | 248885 | 2059284963
+
+The nation has died out on day 8068.
+
+Companies at the end:
+  well       0 workers, wage 35.50, price 6.908 per L, stock 943 L of water, money 18, debt 345
+  salt works 0 workers, wage 35.50, price 276.329 per kg, stock 22 kg of salt, money 22, debt 1391
+  farm       0 workers, wage 174.25, price 44.726 per kg, stock 0 kg of wheat, money 121452, debt 0
+  mill A     0 workers, wage 35.50, price 72.354 per kg, stock 0 kg of flour, money 74794, debt 0
+  mill B     0 workers, wage 14525746.44, price 47001.585 per kg, stock 11 kg of flour, money 8337968, debt 871544786
+  bakery A   0 workers, wage 35.50, price 33.374 per piece, stock 0 piece of bread, money 21292, debt 8939
+  bakery B   0 workers, wage 35.50, price 37.020 per piece, stock 0 piece of bread, money 4556, debt 3679
+  woodcutter 0 workers, wage 15662560.42, price 145254.276 per kg, stock 4500 kg of logs, money 3517961, debt 1432790253
+  sawmill    0 workers, wage 35.50, price 183479.131 per kg, stock 13105 kg of firewood, money 1341160617, debt 0
+  bank       0 workers, wage 12397584.72, lends at 5.0 % a year, owes the central bank 3179421405, money 6010945
+Money: 11000.00 at the start, 5437493963.00 at the end (5987445810.55 lent by the central bank, 549962847.55 paid back to it)
+Debts at the end: State 248885, companies 2304349392 to the bank
+Bankruptcies: 13 (debts wiped out: 2415769036)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales          564172353
+  impôt sur le revenu            1579891159
+  TVA                             876992732
+  aide alimentaire                    20347
+  allocations familiales             473032
+  allocation chômage                 208031
+  revenu universel               3054792616
+
+Log: 269 lines in logs/grid_search/20261214_104153/runs/10001011111/seed_42/log_laws_42.csv

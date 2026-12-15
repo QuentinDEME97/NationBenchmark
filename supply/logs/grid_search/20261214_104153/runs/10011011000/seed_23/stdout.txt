@@ -1,0 +1,54 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10011011000/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10011011000/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011011000/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011011000/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011011000/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10011011000/seed_23/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10011011000/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  44 |      1 |     17 |      17 |    0 |      10 | 0.67 |  0.68 |  0.27 |  0.17 | 0.013 |        0 |  16935 |   5980 |      0
+   2 |  39 |      0 |      5 |       5 |    0 |      15 | 0.52 |  0.51 |  0.20 |  0.13 | 0.003 |        0 |  21708 |  10885 |     22
+   3 |  34 |      1 |      6 |       5 |    0 |       9 | 0.52 |  0.51 |  0.20 |  0.13 | 0.002 |        0 |  24846 |  14258 |     23
+   4 |  27 |      1 |      8 |       7 |    0 |       9 | 0.56 |  0.57 |  0.78 |  0.14 | 0.002 |        0 |  28051 |  17711 |     96
+   5 |  22 |      0 |      5 |       3 |    0 |       9 | 0.54 |  0.55 |  0.27 |  0.14 | 0.002 |        0 |  29991 |  20101 |     24
+   6 |  20 |      0 |      2 |       2 |    0 |      13 | 0.56 |  0.57 |  0.22 |  0.14 | 0.003 |        0 |  31151 |  21666 |     33
+   7 |  15 |      1 |      6 |       6 |    0 |       7 | 0.79 |  0.80 |  0.30 |  0.20 | 0.005 |        0 |  31972 |  22769 |    182
+   8 |  12 |      0 |      3 |       3 |    0 |      10 | 1.07 |  0.96 |  0.41 |  0.26 | 0.087 |        0 |  33454 |  24318 |    422
+
+The nation has died out on day 3007.
+
+Companies at the end:
+  well       0 workers, wage 1.17, price 0.546 per L, stock 489 L of water, money 0, debt 19
+  salt works 0 workers, wage 1.22, price 13.096 per kg, stock 101 kg of salt, money 1, debt 12
+  farm       0 workers, wage 1.27, price 0.317 per kg, stock 4002 kg of wheat, money 2591, debt 0
+  mill A     0 workers, wage 1.96, price 0.484 per kg, stock 224 kg of flour, money 0, debt 148
+  mill B     0 workers, wage 1.22, price 0.481 per kg, stock 326 kg of flour, money 39, debt 0
+  bakery A   0 workers, wage 1.32, price 1.074 per piece, stock 0 piece of bread, money 12882, debt 0
+  bakery B   0 workers, wage 1.24, price 1.178 per piece, stock 0 piece of bread, money 17801, debt 0
+  woodcutter 0 workers, wage 1.88, price 0.005 per kg, stock 8500 kg of logs, money 2, debt 113
+  sawmill    0 workers, wage 1.80, price 0.047 per kg, stock 27230 kg of firewood, money 66, debt 188
+  bank       0 workers, wage 1.88, lends at 5.0 % a year, owes the central bank 591, money 1
+Money: 11000.00 at the start, 33545.83 at the end (25222.42 lent by the central bank, 2676.59 paid back to it)
+Debts at the end: State 24318, companies 480 to the bank
+Bankruptcies: 1 (debts wiped out: 143)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales               4607
+  contrat de travail                      -
+  impôt sur le revenu                  3918
+  TVA                                  3334
+  aide alimentaire                    33596
+
+Log: 101 lines in logs/grid_search/20261214_104153/runs/10011011000/seed_23/log_laws_23.csv

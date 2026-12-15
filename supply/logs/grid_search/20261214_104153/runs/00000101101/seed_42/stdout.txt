@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00000101101/laws.yaml:
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00000101101/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101101/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101101/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101101/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101101/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00000101101/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  47 |      1 |     14 |      14 |    0 |      11 | 0.76 |  0.77 |  0.30 |  0.19 | 0.014 |        0 |  19927 |   9005 |      0
+   2 |  38 |      0 |      9 |       9 |    0 |      12 | 0.67 |  0.67 |  0.26 |  0.17 | 0.003 |        0 |  26627 |  15914 |      2
+   3 |  35 |      1 |      4 |       2 |    0 |       9 | 0.72 |  0.71 |  0.28 |  0.18 | 0.003 |        0 |  32295 |  21923 |     32
+   4 |  31 |      4 |      8 |       7 |    0 |      14 | 0.72 |  0.72 |  0.28 |  0.18 | 0.003 |        0 |  37409 |  27523 |     42
+   5 |  26 |      2 |      7 |       5 |    0 |      13 | 0.77 |  0.77 |  1.19 |  0.19 | 0.003 |        0 |  41337 |  32062 |     24
+   6 |  20 |      0 |      6 |       5 |    1 |       9 | 0.75 |  0.74 |  0.35 |  0.19 | 0.003 |        0 |  44246 |  35640 |     25
+   7 |  17 |      0 |      3 |       3 |    0 |       8 | 1.23 |  1.24 |  0.48 |  0.31 | 0.005 |        0 |  47184 |  39217 |    103
+   8 |  15 |      0 |      2 |       1 |    0 |       8 | 0.97 |  0.98 |  0.37 |  0.24 | 0.112 |        0 |  50269 |  42954 |    278
+   9 |  13 |      0 |      2 |       2 |    0 |       7 | 1.35 |  1.29 |  0.52 |  0.34 | 0.017 |        0 |  53359 |  46508 |    616
+
+The nation has died out on day 3462.
+
+Companies at the end:
+  well       0 workers, wage 1.52, price 0.319 per L, stock 317 L of water, money 42, debt 0
+  salt works 0 workers, wage 1.52, price 10.513 per kg, stock 72 kg of salt, money 66, debt 0
+  farm       0 workers, wage 1.49, price 0.373 per kg, stock 4855 kg of wheat, money 4715, debt 0
+  mill A     0 workers, wage 1.55, price 1.175 per kg, stock 0 kg of flour, money 0, debt 188
+  mill B     0 workers, wage 1.49, price 0.872 per kg, stock 376 kg of flour, money 9, debt 282
+  bakery A   0 workers, wage 1.52, price 1.407 per piece, stock 0 piece of bread, money 26158, debt 0
+  bakery B   0 workers, wage 1.55, price 1.281 per piece, stock 0 piece of bread, money 23579, debt 0
+  woodcutter 0 workers, wage 1.55, price 0.004 per kg, stock 7286 kg of logs, money 1, debt 90
+  sawmill    0 workers, wage 1.55, price 0.027 per kg, stock 14150 kg of firewood, money 0, debt 250
+  bank       0 workers, wage 1.52, lends at 5.0 % a year, owes the central bank 899, money 1
+Money: 11000.00 at the start, 54765.38 at the end (49085.45 lent by the central bank, 5320.08 paid back to it)
+Debts at the end: State 47630, companies 809 to the bank
+Bankruptcies: 2 (debts wiped out: 171)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur la fortune                  253
+  aide alimentaire                    32552
+  allocations familiales              10512
+  revenu universel                       14
+
+Log: 116 lines in logs/grid_search/20261214_104153/runs/00000101101/seed_42/log_laws_42.csv

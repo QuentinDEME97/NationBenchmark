@@ -1,0 +1,50 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01011000000/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur le revenu
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01011000000/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01011000000/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      0 |      1 |       0 |    0 |      18 | 1.09 |  1.10 |  0.42 |  0.27 | 0.015 |     1128 |  11220 |      0 |    153
+   2 |  42 |      7 |     24 |      24 |    0 |       9 | 1.08 |  1.07 |  0.42 |  0.27 | 0.005 |     2203 |  11404 |      0 |    348
+   3 |  37 |      2 |      7 |       5 |    0 |       7 | 1.18 |  1.16 |  0.46 |  0.30 | 0.005 |     3014 |  11740 |      0 |    621
+   4 |  23 |      2 |     16 |      15 |    0 |       8 | 1.07 |  1.09 |  0.93 |  0.30 | 0.077 |     3796 |  11964 |      0 |    603
+   5 |  14 |      0 |      9 |       8 |    0 |       8 | 1.44 |  1.47 |  1.23 |  0.37 | 0.014 |     4592 |  11962 |      0 |    402
+   6 |  15 |      2 |      1 |       0 |    0 |       7 | 1.14 |  1.13 |  0.76 |  0.29 | 0.198 |     5655 |  12013 |      0 |    471
+   7 |  17 |      2 |      0 |       0 |    0 |      11 | 1.30 |  1.04 |  0.57 |  0.37 | 0.073 |     6245 |  12304 |      0 |    578
+   8 |  12 |      2 |      7 |       7 |    0 |       6 | 4.10 |  2.31 |  3.82 |  2.48 | 0.061 |     8153 |  16869 |      0 |   4312
+
+The nation has died out on day 2950.
+
+Companies at the end:
+  well       0 workers, wage 5.22, price 2.078 per L, stock 414 L of water, money 33, debt 71
+  salt works 0 workers, wage 2.63, price 27.058 per kg, stock 37 kg of salt, money 0, debt 25
+  farm       0 workers, wage 10.33, price 2.576 per kg, stock 7003 kg of wheat, money 688, debt 0
+  mill A     0 workers, wage 2.82, price 3.894 per kg, stock 258 kg of flour, money 490, debt 869
+  mill B     0 workers, wage 2.63, price 3.894 per kg, stock 220 kg of flour, money 541, debt 1216
+  bakery A   0 workers, wage 2.58, price 2.501 per piece, stock 0 piece of bread, money 19, debt 0
+  bakery B   0 workers, wage 20.66, price 2.532 per piece, stock 0 piece of bread, money 0, debt 1204
+  woodcutter 0 workers, wage 20.45, price 0.049 per kg, stock 7000 kg of logs, money 16, debt 1203
+  sawmill    0 workers, wage 16.30, price 0.081 per kg, stock 7790 kg of firewood, money 324, debt 179
+  bank       0 workers, wage 20.66, lends at 5.0 % a year, owes the central bank 5943, money 1
+Money: 11000.00 at the start, 17513.68 at the end (8635.43 lent by the central bank, 2121.75 paid back to it)
+Debts at the end: State 0, companies 4768 to the bank
+Bankruptcies: 4 (debts wiped out: 699)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  75057
+  contrat de travail                      -
+  impôt sur le revenu                  7462
+
+Log: 99 lines in logs/grid_search/20261214_104153/runs/01011000000/seed_7/log_laws_7.csv

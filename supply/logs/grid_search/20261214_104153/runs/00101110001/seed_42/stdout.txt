@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00101110001/laws.yaml:
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00101110001/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101110001/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101110001/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101110001/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00101110001/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00101110001/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  14 |      1 |     47 |      47 |    0 |       9 | 2.55 |  1.28 |  0.99 |  0.63 | 0.011 |      404 |  11686 |      0 |    536
+   2 |  16 |      2 |      0 |       0 |    0 |       8 | 3.47 |  1.72 |  2.88 |  0.87 | 0.029 |      479 |  12548 |      0 |   1366
+   3 |  16 |      1 |      1 |       0 |    0 |       7 | 3.02 |  1.46 |  2.26 |  0.75 | 0.324 |      564 |  12092 |      0 |    738
+   4 |  13 |      2 |      5 |       5 |    0 |       9 | 6.64 |  1.70 |  1.40 |  0.90 | 0.119 |      620 |  14647 |      0 |   2054
+   5 |  14 |      2 |      1 |       0 |    0 |       9 | 28.04 |  1.32 |  1.40 |  0.90 | 0.253 |     3239 |  28056 |      0 |  11859
+
+The nation has died out on day 1921.
+
+Companies at the end:
+  well       0 workers, wage 3.62, price 0.981 per L, stock 86 L of water, money 171, debt 0
+  salt works 0 workers, wage 3.62, price 30.754 per kg, stock 58 kg of salt, money 11, debt 0
+  farm       0 workers, wage 3.62, price 0.903 per kg, stock 14492 kg of wheat, money 5691, debt 0
+  mill A     0 workers, wage 130.23, price 1.790 per kg, stock 250 kg of flour, money 0, debt 7540
+  mill B     0 workers, wage 3.69, price 1.400 per kg, stock 202 kg of flour, money 603, debt 0
+  bakery A   0 workers, wage 127.89, price 2.682 per piece, stock 0 piece of bread, money 0, debt 7377
+  bakery B   0 workers, wage 3.77, price 1.350 per piece, stock 0 piece of bread, money 30, debt 0
+  woodcutter 0 workers, wage 131.64, price 0.316 per kg, stock 4000 kg of logs, money 490, debt 7297
+  sawmill    0 workers, wage 3.69, price 0.396 per kg, stock 6895 kg of firewood, money 1489, debt 0
+  bank       0 workers, wage 130.23, lends at 5.0 % a year, owes the central bank 29573, money 123
+Money: 11000.00 at the start, 40836.44 at the end (31827.27 lent by the central bank, 1990.83 paid back to it)
+Debts at the end: State 0, companies 22215 to the bank
+Bankruptcies: 2 (debts wiped out: 661)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  salaire minimum                         -
+  impôt sur le revenu                 15146
+  impôt sur la fortune                70913
+  TVA                                  4164
+  revenu universel                    87047
+
+Log: 65 lines in logs/grid_search/20261214_104153/runs/00101110001/seed_42/log_laws_42.csv

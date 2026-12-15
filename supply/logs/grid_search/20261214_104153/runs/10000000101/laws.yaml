@@ -1,0 +1,28 @@
+# Grid search, combinaison 10000000101 (généré depuis laws/grid_search/laws.yaml)
+
+# Nouvelle loi. Payées chaque jour sur la masse salariale, comme les salaires.
+# La banque est exclue : elle ne paie déjà pas son banquier.
+- law: cotisations patronales
+  description: Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  rules:
+    - entity: Company
+      makes: [water, salt, wheat, flour, bread, logs, firewood]
+      pays: self.wage * self.employees * 0.25
+      to: State
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+
+# Ce que l'État n'a pas dépensé retourne aux citoyens : sans cette loi,
+# l'argent des impôts s'accumulerait dans la trésorerie.
+- law: revenu universel
+  description: L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+  rules:
+    - entity: State
+      pays: self.treasury * 0.05 / nation.population
+      to: citizens

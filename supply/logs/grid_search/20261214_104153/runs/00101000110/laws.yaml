@@ -1,0 +1,33 @@
+# Grid search, combinaison 00101000110 (généré depuis laws/grid_search/laws.yaml)
+
+- law: salaire minimum
+  description: Un jour de travail vaut au moins deux pains.
+  rules:
+    - entity: Company
+      pays_at_least: price.bread * 2
+      to: employees
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+
+# Nouvelle loi. Peu d'adultes travaillent (une cinquantaine pour 300 habitants à
+# l'an 100) : elle touche la plupart des adultes.
+- law: allocation chômage
+  description: Un pain par jour pour chaque adulte sans emploi.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: adults
+      if: not target.employed
+

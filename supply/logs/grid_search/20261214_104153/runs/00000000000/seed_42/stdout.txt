@@ -1,0 +1,43 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00000000000/laws.yaml:
+  (none)
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000000000/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00000000000/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  10 |      0 |     50 |      50 |    0 |      10 | 1.05 |  0.85 |  0.41 |  0.26 | 0.005 |        9 |  11000 |      0 |      0
+   2 |  12 |      2 |      0 |       0 |    0 |       9 | 1.05 |  0.90 |  0.41 |  0.26 | 0.005 |        9 |  11334 |      0 |    273
+   3 |   9 |      1 |      4 |       3 |    0 |       8 | 3.42 |  1.57 |  3.18 |  0.40 | 0.108 |        9 |  12946 |      0 |   1575
+   4 |   9 |      0 |      0 |       0 |    0 |       8 | 198.17 |  2.42 |  2.19 |  0.61 | 4.753 |        9 | 158682 |      0 | 146979
+   5 |   9 |      1 |      1 |       0 |    1 |       8 | 6145.52 |  2.56 |  2.19 |  0.67 | 148.988 |        9 | 5592089 |      0 | 5648354
+   6 |   9 |      1 |      1 |       0 |    1 |       8 | 259310.44 |  2.35 |  2.13 |  0.67 | 6288.904 |        9 | 208770108 |      0 | 211330547
+   7 |   9 |      0 |      0 |       0 |    0 |       8 | 10112248.53 |  2.00 |  2.06 |  0.67 | 231103.216 |        9 | 7779429331 |      0 | 7875263674
+   8 |   8 |      1 |      2 |       0 |    2 |       7 | 538608123.35 |  1.46 |  2.00 |  0.67 | 11205716.946 |      509 | 370469044367 |      0 | 373046581032
+
+The nation has died out on day 3009.
+
+Companies at the end:
+  well       0 workers, wage 2.78, price 1.102 per L, stock 829 L of water, money 124, debt 61
+  salt works 0 workers, wage 10728.80, price 128.746 per kg, stock 19 kg of salt, money 1398, debt 54
+  farm       0 workers, wage 2.67, price 0.667 per kg, stock 11500 kg of wheat, money 3117, debt 0
+  mill A     0 workers, wage 9191336507.82, price 28281036.434 per kg, stock 329 kg of flour, money 0, debt 540263024095
+  mill B     0 workers, wage 3.88, price 1.882 per kg, stock 139 kg of flour, money 3024, debt 0
+  bakery A   0 workers, wage 2.84, price 2.083 per piece, stock 0 piece of bread, money 2422, debt 0
+  bakery B   0 workers, wage 2.67, price 2.081 per piece, stock 0 piece of bread, money 94, debt 0
+  woodcutter 0 workers, wage 9375163237.97, price 22500391.771 per kg, stock 2000 kg of logs, money 0, debt 364948402408
+  sawmill    0 workers, wage 2.73, price 27864262.259 per kg, stock 1710 kg of firewood, money 30274401824, debt 1401
+  bank       0 workers, wage 9191336507.82, lends at 5.0 % a year, owes the central bank 899916239427, money 0
+Money: 11000.00 at the start, 894959337524.61 at the end (899638158228.59 lent by the central bank, 4678831703.98 paid back to it)
+Debts at the end: State 0, companies 905211428018 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Log: 101 lines in logs/grid_search/20261214_104153/runs/00000000000/seed_42/log_laws_42.csv

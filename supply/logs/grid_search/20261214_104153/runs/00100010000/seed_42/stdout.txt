@@ -1,0 +1,43 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00100010000/laws.yaml:
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00100010000/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00100010000/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  10 |      0 |     50 |      50 |    0 |       8 | 2.85 |  1.38 |  1.10 |  0.71 | 0.019 |      685 |  11852 |      0 |    684
+   2 |   9 |      0 |      1 |       1 |    0 |       8 | 4.64 |  2.05 |  1.66 |  1.07 | 0.029 |     1058 |  13081 |      0 |   1747
+
+The nation has died out on day 766.
+
+Companies at the end:
+  well       0 workers, wage 4.59, price 1.598 per L, stock 1107 L of water, money 18, debt 164
+  salt works 0 workers, wage 4.59, price 57.992 per kg, stock 12 kg of salt, money 0, debt 174
+  farm       0 workers, wage 4.59, price 1.145 per kg, stock 24645 kg of wheat, money 1419, debt 0
+  mill A     0 workers, wage 7.80, price 1.785 per kg, stock 0 kg of flour, money 1, debt 675
+  mill B     0 workers, wage 5.64, price 2.927 per kg, stock 0 kg of flour, money 0, debt 578
+  bakery A   0 workers, wage 4.68, price 2.210 per piece, stock 0 piece of bread, money 911, debt 0
+  bakery B   0 workers, wage 4.59, price 2.341 per piece, stock 0 piece of bread, money 956, debt 0
+  woodcutter 0 workers, wage 7.90, price 0.019 per kg, stock 4500 kg of logs, money 0, debt 465
+  sawmill    0 workers, wage 4.59, price 0.043 per kg, stock 10370 kg of firewood, money 0, debt 11
+  bank       0 workers, wage 7.80, lends at 5.0 % a year, owes the central bank 2534, money 4
+Money: 11000.00 at the start, 13495.51 at the end (2533.64 lent by the central bank, 38.13 paid back to it)
+Debts at the end: State 0, companies 2067 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  salaire minimum                         -
+  TVA                                  1114
+
+Log: 26 lines in logs/grid_search/20261214_104153/runs/00100010000/seed_42/log_laws_42.csv

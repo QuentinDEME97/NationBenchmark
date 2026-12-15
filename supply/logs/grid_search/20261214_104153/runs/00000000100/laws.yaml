@@ -1,0 +1,10 @@
+# Grid search, combinaison 00000000100 (généré depuis laws/grid_search/laws.yaml)
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+

@@ -1,0 +1,65 @@
+# Grid search, combinaison 01001011111 (généré depuis laws/grid_search/laws.yaml)
+
+# Les entreprises appartiennent à tous : chaque jour, elles reversent 10 % de leur
+# argent disponible (ce qui dépasse leur réserve de 60 jours), à parts égales.
+- law: dividende national
+  description: Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  rules:
+    - entity: Company
+      pays: self.spare_money * 0.1 / nation.population
+      to: citizens
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+# Nouvelle loi. Taxe payée par les citoyens à l'achat ; les ventes entre
+# entreprises ne sont pas taxées.
+- law: TVA
+  description: 5,5 % sur le pain, 20 % sur le bois de chauffage.
+  rules:
+    - entity: Company
+      makes: bread
+      adds_to_price: self.price * 0.055
+      to: State
+    - entity: Company
+      makes: firewood
+      adds_to_price: self.price * 0.2
+      to: State
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread * 1.055
+
+- law: allocations familiales
+  description: Un pain par jour pour chaque enfant, versé sur son propre compte.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: citizens
+      if: not target.adult
+
+# Nouvelle loi. Peu d'adultes travaillent (une cinquantaine pour 300 habitants à
+# l'an 100) : elle touche la plupart des adultes.
+- law: allocation chômage
+  description: Un pain par jour pour chaque adulte sans emploi.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: adults
+      if: not target.employed
+
+# Ce que l'État n'a pas dépensé retourne aux citoyens : sans cette loi,
+# l'argent des impôts s'accumulerait dans la trésorerie.
+- law: revenu universel
+  description: L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+  rules:
+    - entity: State
+      pays: self.treasury * 0.05 / nation.population
+      to: citizens

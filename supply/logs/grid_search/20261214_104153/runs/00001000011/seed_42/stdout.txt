@@ -1,0 +1,48 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001000011/laws.yaml:
+  - impôt sur le revenu
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000011/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001000011/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  51 |      1 |     10 |      10 |    0 |      18 | 0.99 |  0.99 |  0.39 |  0.25 | 0.015 |        0 |  26467 |  15630 |      0
+   2 |  38 |      2 |     15 |      15 |    0 |       9 | 1.15 |  1.14 |  0.45 |  0.29 | 0.005 |        0 |  37872 |  27325 |     65
+   3 |  27 |      2 |     13 |      12 |    0 |       9 | 1.19 |  1.17 |  0.47 |  0.30 | 0.006 |        0 |  47500 |  37489 |    172
+   4 |  23 |      2 |      6 |       6 |    0 |       9 | 1.34 |  1.36 |  1.61 |  0.33 | 0.006 |        0 |  53240 |  44146 |     69
+   5 |  13 |      2 |     12 |      11 |    0 |       9 | 1.43 |  1.46 |  0.55 |  0.36 | 0.006 |        0 |  57176 |  48918 |    160
+   6 |   9 |      0 |      4 |       4 |    0 |       9 | 3.16 |  2.55 |  1.00 |  0.64 | 0.042 |        0 |  58364 |  50155 |    716
+   7 |   8 |      1 |      2 |       2 |    0 |       7 | 259.16 |  6.21 |  2.46 |  1.57 | 5.318 |     1503 |  76940 |  50155 |  19911
+
+The nation has died out on day 2807.
+
+Companies at the end:
+  well       0 workers, wage 31.22, price 16.425 per L, stock 1900 L of water, money 1759, debt 1167
+  salt works 0 workers, wage 8.06, price 106.072 per kg, stock 44 kg of salt, money 77, debt 76
+  farm       0 workers, wage 8.39, price 2.092 per kg, stock 7590 kg of wheat, money 4669, debt 0
+  mill A     0 workers, wage 1107.19, price 6.562 per kg, stock 0 kg of flour, money 672, debt 792
+  mill B     0 workers, wage 944.98, price 6.063 per kg, stock 0 kg of flour, money 862, debt 792
+  bakery A   0 workers, wage 8.06, price 7.615 per piece, stock 0 piece of bread, money 19966, debt 0
+  bakery B   0 workers, wage 8.06, price 7.909 per piece, stock 0 piece of bread, money 21317, debt 0
+  woodcutter 0 workers, wage 2177.66, price 5.226 per kg, stock 4000 kg of logs, money 0, debt 126188
+  sawmill    0 workers, wage 7.91, price 6.482 per kg, stock 13715 kg of firewood, money 5376, debt 1563
+  bank       0 workers, wage 2134.96, lends at 5.0 % a year, owes the central bank 256114, money 1339
+Money: 11000.00 at the start, 309319.94 at the end (306391.03 lent by the central bank, 8071.08 paid back to it)
+Debts at the end: State 50167, companies 130580 to the bank
+Bankruptcies: 1 (debts wiped out: 116)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                 70088
+  allocation chômage                  53932
+  revenu universel                    84526
+
+Log: 94 lines in logs/grid_search/20261214_104153/runs/00001000011/seed_42/log_laws_42.csv

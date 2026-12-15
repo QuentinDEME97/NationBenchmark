@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01001010101/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - impôt sur le revenu
+  - TVA
+      5,5 % sur le pain, 20 % sur le bois de chauffage.
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01001010101/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001010101/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001010101/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001010101/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01001010101/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      1 |      2 |       0 |    0 |      18 | 1.12 |  1.12 |  0.44 |  0.28 | 0.015 |      125 |  11174 |      0 |    105
+   2 |  41 |      2 |     20 |      20 |    0 |       8 | 1.12 |  1.12 |  0.44 |  0.28 | 0.005 |        6 |  11426 |      0 |    367
+   3 |  31 |      3 |     13 |      12 |    0 |       8 | 1.06 |  1.04 |  0.43 |  0.27 | 0.005 |        0 |  11716 |    117 |    323
+   4 |  18 |      2 |     15 |      12 |    0 |       8 | 1.07 |  1.08 |  0.98 |  0.27 | 0.076 |        6 |  11882 |    267 |    349
+   5 |  18 |      0 |      0 |       0 |    0 |       7 | 0.89 |  0.88 |  0.35 |  0.23 | 0.011 |        0 |  12346 |    602 |    343
+   6 |  19 |      2 |      1 |       0 |    0 |       7 | 0.86 |  0.87 |  0.76 |  0.22 | 0.072 |        0 |  12492 |    974 |    148
+   7 |  19 |      1 |      1 |       0 |    0 |      10 | 0.87 |  0.86 |  0.34 |  0.22 | 0.051 |        0 |  13263 |   1491 |    383
+   8 |  17 |      3 |      5 |       3 |    0 |       7 | 0.86 |  0.86 |  0.82 |  0.21 | 0.037 |       40 |  13940 |   2415 |    175
+   9 |  16 |      0 |      1 |       1 |    0 |       8 | 0.93 |  0.84 |  0.37 |  0.24 | 0.011 |        0 |  15331 |   3483 |    465
+  10 |  15 |      1 |      2 |       0 |    0 |       7 | 1.70 |  1.31 |  2.68 |  0.60 | 0.196 |        0 |  16230 |   3927 |    951
+
+The nation has died out on day 3934.
+
+Companies at the end:
+  well       0 workers, wage 2.24, price 0.403 per L, stock 900 L of water, money 18, debt 3
+  salt works 0 workers, wage 1.42, price 15.533 per kg, stock 29 kg of salt, money 0, debt 26
+  farm       0 workers, wage 3.37, price 0.841 per kg, stock 4329 kg of wheat, money 252, debt 0
+  mill A     0 workers, wage 1.42, price 1.846 per kg, stock 148 kg of flour, money 354, debt 0
+  mill B     0 workers, wage 5.65, price 1.286 per kg, stock 385 kg of flour, money 0, debt 390
+  bakery A   0 workers, wage 5.92, price 0.804 per piece, stock 0 piece of bread, money 3, debt 291
+  bakery B   0 workers, wage 1.47, price 1.134 per piece, stock 0 piece of bread, money 20, debt 0
+  woodcutter 0 workers, wage 5.58, price 0.013 per kg, stock 8500 kg of logs, money 4, debt 303
+  sawmill    0 workers, wage 3.37, price 0.160 per kg, stock 17510 kg of firewood, money 0, debt 30
+  bank       0 workers, wage 5.43, lends at 5.0 % a year, owes the central bank 1343, money 0
+Money: 11000.00 at the start, 16619.59 at the end (9120.62 lent by the central bank, 3501.03 paid back to it)
+Debts at the end: State 4090, companies 1042 to the bank
+Bankruptcies: 5 (debts wiped out: 508)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  79758
+  impôt sur le revenu                  7314
+  TVA                                  7623
+  allocations familiales              16923
+  revenu universel                    11176
+
+Log: 132 lines in logs/grid_search/20261214_104153/runs/01001010101/seed_42/log_laws_42.csv

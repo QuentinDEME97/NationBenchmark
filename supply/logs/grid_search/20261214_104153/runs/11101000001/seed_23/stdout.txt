@@ -1,0 +1,53 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11101000001/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - impôt sur le revenu
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11101000001/seed_23/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11101000001/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11101000001/seed_23/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11101000001/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11101000001/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11101000001/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  58 |      0 |      2 |       0 |    0 |      17 | 2.20 |  1.10 |  0.86 |  0.55 | 0.016 |      314 |  12157 |      0 |   1030
+   2 |  34 |      7 |     31 |      29 |    0 |       8 | 2.28 |  1.12 |  1.86 |  0.57 | 0.010 |     1125 |  12149 |      0 |   1053
+   3 |  26 |      1 |      9 |       7 |    0 |       8 | 2.26 |  1.11 |  0.87 |  0.56 | 0.156 |      148 |  12421 |      0 |    684
+   4 |  25 |      2 |      3 |       3 |    0 |       8 | 3.54 |  1.79 |  3.21 |  0.95 | 0.025 |      240 |  13208 |      0 |   1395
+   5 |  25 |      2 |      2 |       2 |    0 |      10 | 2.71 |  1.37 |  1.33 |  0.67 | 0.049 |      231 |  13791 |      0 |   2030
+   6 |  23 |      3 |      5 |       4 |    0 |       7 | 2.77 |  1.40 |  1.51 |  0.69 | 0.165 |      158 |  12684 |      0 |    784
+   7 |  20 |      0 |      3 |       0 |    2 |       7 | 3.01 |  1.36 |  1.35 |  0.89 | 0.047 |      216 |  14372 |      0 |   1855
+
+The nation has died out on day 2813.
+
+Companies at the end:
+  well       0 workers, wage 4.22, price 0.807 per L, stock 669 L of water, money 95, debt 0
+  salt works 0 workers, wage 4.70, price 26.567 per kg, stock 45 kg of salt, money 126, debt 0
+  farm       0 workers, wage 6.26, price 1.561 per kg, stock 10561 kg of wheat, money 595, debt 232
+  mill A     0 workers, wage 4.31, price 7.142 per kg, stock 89 kg of flour, money 778, debt 254
+  mill B     0 workers, wage 6.23, price 3.204 per kg, stock 0 kg of flour, money 0, debt 1064
+  bakery A   0 workers, wage 4.22, price 2.139 per piece, stock 0 piece of bread, money 10, debt 64
+  bakery B   0 workers, wage 6.54, price 1.830 per piece, stock 0 piece of bread, money 4, debt 554
+  woodcutter 0 workers, wage 6.61, price 0.019 per kg, stock 8000 kg of logs, money 0, debt 492
+  sawmill    0 workers, wage 4.79, price 0.031 per kg, stock 17875 kg of firewood, money 0, debt 751
+  bank       0 workers, wage 6.48, lends at 5.0 % a year, owes the central bank 3878, money 2
+Money: 11000.00 at the start, 16109.86 at the end (11801.47 lent by the central bank, 6691.61 paid back to it)
+Debts at the end: State 0, companies 3410 to the bank
+Bankruptcies: 4 (debts wiped out: 1453)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              14343
+  dividende national                  44836
+  salaire minimum                         -
+  impôt sur le revenu                 12996
+  revenu universel                    35010
+
+Log: 94 lines in logs/grid_search/20261214_104153/runs/11101000001/seed_23/log_laws_23.csv

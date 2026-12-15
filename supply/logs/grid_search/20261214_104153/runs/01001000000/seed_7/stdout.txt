@@ -1,0 +1,45 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01001000000/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - impôt sur le revenu
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01001000000/seed_7/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01001000000/seed_7/log_laws_7.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  59 |      0 |      1 |       0 |    0 |      18 | 1.09 |  1.10 |  0.42 |  0.27 | 0.015 |     1128 |  11220 |      0 |    153
+   2 |  40 |      7 |     26 |      26 |    0 |       8 | 1.04 |  1.03 |  0.41 |  0.26 | 0.005 |     2190 |  11407 |      0 |    350
+   3 |  35 |      2 |      7 |       4 |    0 |       8 | 1.09 |  1.06 |  0.42 |  0.27 | 0.005 |     3042 |  11767 |      0 |    502
+   4 |  21 |      3 |     17 |      15 |    0 |       8 | 1.19 |  1.21 |  0.94 |  0.30 | 0.097 |     3791 |  11569 |      0 |    307
+   5 |  16 |      1 |      6 |       5 |    0 |       8 | 1.15 |  1.17 |  0.46 |  0.30 | 0.010 |     4495 |  11760 |      0 |    429
+   6 |  15 |      2 |      3 |       3 |    0 |      11 | 2.18 |  1.06 |  1.67 |  1.10 | 0.016 |     5280 |  12178 |      0 |    794
+
+The nation has died out on day 2305.
+
+Companies at the end:
+  well       0 workers, wage 7.76, price 2.450 per L, stock 1206 L of water, money 0, debt 73
+  salt works 0 workers, wage 7.76, price 63.936 per kg, stock 23 kg of salt, money 3, debt 101
+  farm       0 workers, wage 43.99, price 10.970 per kg, stock 5950 kg of wheat, money 35, debt 3383
+  mill A     0 workers, wage 7.76, price 16.569 per kg, stock 204 kg of flour, money 1516, debt 634
+  mill B     0 workers, wage 7.61, price 16.569 per kg, stock 279 kg of flour, money 949, debt 573
+  bakery A   0 workers, wage 7.81, price 7.740 per piece, stock 0 piece of bread, money 3, debt 368
+  bakery B   0 workers, wage 7.81, price 7.740 per piece, stock 0 piece of bread, money 73, debt 0
+  woodcutter 0 workers, wage 25.05, price 0.060 per kg, stock 0 kg of logs, money 287, debt 205
+  sawmill    0 workers, wage 7.76, price 0.084 per kg, stock 9210 kg of firewood, money 0, debt 628
+  bank       0 workers, wage 22.24, lends at 5.0 % a year, owes the central bank 6153, money 14
+Money: 11000.00 at the start, 17383.81 at the end (8087.68 lent by the central bank, 1703.86 paid back to it)
+Debts at the end: State 0, companies 5964 to the bank
+Bankruptcies: 3 (debts wiped out: 296)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  64167
+  impôt sur le revenu                  6240
+
+Log: 77 lines in logs/grid_search/20261214_104153/runs/01001000000/seed_7/log_laws_7.csv

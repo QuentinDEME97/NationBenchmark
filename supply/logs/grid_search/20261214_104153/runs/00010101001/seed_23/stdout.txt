@@ -1,0 +1,54 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00010101001/laws.yaml:
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00010101001/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00010101001/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  43 |      0 |     17 |      16 |    0 |      11 | 0.89 |  0.90 |  0.34 |  0.22 | 0.011 |        0 |  19000 |   8067 |      0
+   2 |  34 |      1 |     10 |       9 |    0 |       9 | 0.82 |  0.83 |  0.32 |  0.21 | 0.004 |        0 |  26388 |  15599 |     47
+   3 |  27 |      1 |      8 |       6 |    0 |      10 | 0.94 |  0.95 |  0.36 |  0.23 | 0.004 |        0 |  32421 |  21955 |     93
+   4 |  26 |      0 |      1 |       1 |    0 |      10 | 0.90 |  0.91 |  1.37 |  0.22 | 0.005 |        0 |  37438 |  27446 |    109
+   5 |  23 |      0 |      3 |       3 |    0 |      13 | 1.07 |  1.08 |  0.42 |  0.27 | 0.005 |        0 |  41670 |  32346 |     37
+   6 |  20 |      0 |      3 |       1 |    0 |      10 | 0.94 |  0.94 |  0.37 |  0.23 | 0.005 |        0 |  45395 |  36572 |    221
+   7 |  16 |      1 |      5 |       4 |    0 |       8 | 1.19 |  1.18 |  0.47 |  0.30 | 0.094 |        0 |  48488 |  40152 |    489
+   8 |  12 |      0 |      4 |       2 |    2 |       7 | 0.93 |  0.94 |  0.46 |  0.23 | 0.163 |        0 |  50988 |  43407 |    281
+   9 |  11 |      0 |      1 |       1 |    0 |       7 | 1.47 |  1.45 |  0.60 |  0.37 | 0.249 |        0 |  53346 |  46250 |    593
+
+The nation has died out on day 3616.
+
+Companies at the end:
+  well       0 workers, wage 3.24, price 3.406 per L, stock 862 L of water, money 0, debt 61
+  salt works 0 workers, wage 13.61, price 24.543 per kg, stock 51 kg of salt, money 71, debt 27
+  farm       0 workers, wage 13.61, price 3.393 per kg, stock 5440 kg of wheat, money 4911, debt 0
+  mill A     0 workers, wage 13.88, price 5.160 per kg, stock 0 kg of flour, money 341, debt 140
+  mill B     0 workers, wage 17.90, price 5.172 per kg, stock 0 kg of flour, money 0, debt 459
+  bakery A   0 workers, wage 3.24, price 3.147 per piece, stock 0 piece of bread, money 26176, debt 0
+  bakery B   0 workers, wage 14.44, price 3.281 per piece, stock 0 piece of bread, money 23552, debt 0
+  woodcutter 0 workers, wage 17.88, price 0.043 per kg, stock 5912 kg of logs, money 0, debt 156
+  sawmill    0 workers, wage 16.20, price 0.091 per kg, stock 19210 kg of firewood, money 130, debt 397
+  bank       0 workers, wage 17.55, lends at 5.0 % a year, owes the central bank 1386, money 0
+Money: 11000.00 at the start, 55247.35 at the end (49559.80 lent by the central bank, 5312.44 paid back to it)
+Debts at the end: State 47374, companies 1240 to the bank
+Bankruptcies: 4 (debts wiped out: 471)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  contrat de travail                      -
+  impôt sur la fortune                    4
+  aide alimentaire                    42599
+  revenu universel                       96
+
+Log: 121 lines in logs/grid_search/20261214_104153/runs/00010101001/seed_23/log_laws_23.csv

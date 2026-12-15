@@ -1,0 +1,60 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/11110101000/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - contrat de travail
+      Un contrat dure au moins 30 jours, sauf dans le bois.
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/11110101000/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11110101000/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11110101000/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11110101000/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/11110101000/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/11110101000/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  60 |      1 |      1 |       0 |    0 |      17 | 1.81 |  0.91 |  0.72 |  0.45 | 0.015 |     5875 |  11944 |      0 |    825
+   2 |  56 |      4 |      8 |       6 |    0 |       9 | 1.82 |  0.90 |  0.73 |  0.45 | 0.009 |     7716 |  12143 |      0 |   1062
+   3 |  53 |      3 |      6 |       6 |    0 |      17 | 1.85 |  0.91 |  0.71 |  0.46 | 0.009 |     8546 |  13069 |      0 |   1585
+   4 |  47 |      3 |      9 |       8 |    0 |       8 | 1.78 |  0.88 |  0.76 |  0.46 | 0.187 |     9098 |  12961 |      0 |   1156
+   5 |  41 |      4 |     10 |       6 |    3 |      11 | 1.83 |  0.93 |  0.71 |  0.45 | 0.015 |     9192 |  12736 |      0 |    714
+   6 |  34 |      1 |      8 |       4 |    0 |      10 | 2.99 |  1.47 |  2.98 |  0.74 | 0.013 |     8632 |  13276 |      0 |   1207
+   7 |  22 |      1 |     13 |      12 |    0 |       7 | 2.77 |  1.40 |  1.33 |  0.69 | 0.200 |    10753 |  14218 |      0 |   1763
+   8 |  23 |      2 |      1 |       1 |    0 |       8 | 3.07 |  1.54 |  1.73 |  0.77 | 0.040 |    10676 |  14850 |      0 |   1753
+   9 |  21 |      1 |      3 |       2 |    1 |      10 | 3.12 |  1.54 |  1.20 |  0.77 | 0.224 |    11350 |  14897 |      0 |   1181
+  10 |  18 |      0 |      3 |       2 |    0 |       7 | 3.13 |  1.55 |  1.52 |  0.90 | 0.027 |    13157 |  16070 |      0 |   2182
+
+The nation has died out on day 3769.
+
+Companies at the end:
+  well       0 workers, wage 3.90, price 1.450 per L, stock 818 L of water, money 0, debt 72
+  salt works 0 workers, wage 3.98, price 43.275 per kg, stock 81 kg of salt, money 0, debt 101
+  farm       0 workers, wage 3.98, price 0.993 per kg, stock 9174 kg of wheat, money 344, debt 72
+  mill A     0 workers, wage 3.98, price 4.717 per kg, stock 189 kg of flour, money 610, debt 0
+  mill B     0 workers, wage 4.06, price 1.771 per kg, stock 0 kg of flour, money 0, debt 677
+  bakery A   0 workers, wage 4.06, price 2.019 per piece, stock 0 piece of bread, money 36, debt 0
+  bakery B   0 workers, wage 4.06, price 1.557 per piece, stock 0 piece of bread, money 7, debt 269
+  woodcutter 0 workers, wage 4.06, price 0.014 per kg, stock 7500 kg of logs, money 33, debt 268
+  sawmill    0 workers, wage 4.06, price 0.022 per kg, stock 28415 kg of firewood, money 0, debt 669
+  bank       0 workers, wage 3.98, lends at 5.0 % a year, owes the central bank 2388, money 0
+Money: 11000.00 at the start, 16270.32 at the end (12039.90 lent by the central bank, 6769.58 paid back to it)
+Debts at the end: State 0, companies 2129 to the bank
+Bankruptcies: 10 (debts wiped out: 3179)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              18399
+  dividende national                  66115
+  salaire minimum                         -
+  contrat de travail                      -
+  impôt sur la fortune                28476
+  aide alimentaire                    34195
+
+Log: 126 lines in logs/grid_search/20261214_104153/runs/11110101000/seed_42/log_laws_42.csv

@@ -1,0 +1,8 @@
+# Grid search, combinaison 00001000000 (généré depuis laws/grid_search/laws.yaml)
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+

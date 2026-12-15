@@ -1,0 +1,47 @@
+# Grid search, combinaison 10101011000 (généré depuis laws/grid_search/laws.yaml)
+
+# Nouvelle loi. Payées chaque jour sur la masse salariale, comme les salaires.
+# La banque est exclue : elle ne paie déjà pas son banquier.
+- law: cotisations patronales
+  description: Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  rules:
+    - entity: Company
+      makes: [water, salt, wheat, flour, bread, logs, firewood]
+      pays: self.wage * self.employees * 0.25
+      to: State
+
+- law: salaire minimum
+  description: Un jour de travail vaut au moins deux pains.
+  rules:
+    - entity: Company
+      pays_at_least: price.bread * 2
+      to: employees
+
+- law: impôt sur le revenu
+  rules:
+    - entity: Citizen
+      pays: self.wage * 0.2
+      to: State
+
+# Nouvelle loi. Taxe payée par les citoyens à l'achat ; les ventes entre
+# entreprises ne sont pas taxées.
+- law: TVA
+  description: 5,5 % sur le pain, 20 % sur le bois de chauffage.
+  rules:
+    - entity: Company
+      makes: bread
+      adds_to_price: self.price * 0.055
+      to: State
+    - entity: Company
+      makes: firewood
+      adds_to_price: self.price * 0.2
+      to: State
+
+- law: aide alimentaire
+  description: Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  rules:
+    - entity: State
+      pays: price.bread * 2
+      to: citizens
+      if: target.hungry and target.savings < price.bread * 1.055
+

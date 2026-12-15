@@ -1,0 +1,50 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00000101001/laws.yaml:
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+  - revenu universel
+      L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.impôt sur le revenu`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00000101001/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00000101001/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  45 |      1 |     16 |      16 |    0 |      10 | 0.85 |  0.85 |  0.33 |  0.21 | 0.014 |        0 |  19041 |   8107 |      0
+   2 |  39 |      0 |      6 |       5 |    0 |      14 | 0.71 |  0.72 |  0.28 |  0.18 | 0.003 |        0 |  26207 |  15443 |     26
+   3 |  34 |      0 |      5 |       4 |    0 |      12 | 0.70 |  0.70 |  0.27 |  0.17 | 0.004 |        0 |  31590 |  21177 |     35
+   4 |  31 |      1 |      4 |       2 |    0 |       9 | 0.76 |  0.76 |  0.30 |  0.19 | 0.003 |        0 |  36495 |  26498 |     94
+   5 |  27 |      1 |      5 |       5 |    0 |       9 | 0.74 |  0.73 |  0.62 |  0.19 | 0.003 |        0 |  40578 |  31229 |     21
+   6 |  21 |      1 |      7 |       7 |    0 |      13 | 0.89 |  0.90 |  0.35 |  0.22 | 0.004 |        0 |  44169 |  35477 |     23
+   7 |  19 |      0 |      2 |       2 |    0 |      11 | 1.04 |  1.04 |  0.40 |  0.26 | 0.005 |        0 |  46443 |  38379 |    118
+   8 |  17 |      0 |      2 |       2 |    0 |       8 | 1.64 |  1.67 |  0.63 |  0.41 | 0.009 |        0 |  49927 |  42195 |    555
+
+The nation has died out on day 3090.
+
+Companies at the end:
+  well       0 workers, wage 3.69, price 1.850 per L, stock 351 L of water, money 1, debt 49
+  salt works 0 workers, wage 3.62, price 63.936 per kg, stock 35 kg of salt, money 0, debt 33
+  farm       0 workers, wage 3.62, price 0.903 per kg, stock 9830 kg of wheat, money 3369, debt 0
+  mill A     0 workers, wage 20.05, price 6.570 per kg, stock 0 kg of flour, money 1393, debt 0
+  mill B     0 workers, wage 20.05, price 1.450 per kg, stock 0 kg of flour, money 0, debt 244
+  bakery A   0 workers, wage 3.69, price 3.619 per piece, stock 0 piece of bread, money 23915, debt 0
+  bakery B   0 workers, wage 3.69, price 3.511 per piece, stock 0 piece of bread, money 21874, debt 0
+  woodcutter 0 workers, wage 20.05, price 0.048 per kg, stock 4000 kg of logs, money 28, debt 104
+  sawmill    0 workers, wage 3.62, price 0.064 per kg, stock 15345 kg of firewood, money 0, debt 356
+  bank       0 workers, wage 19.65, lends at 5.0 % a year, owes the central bank 882, money 0
+Money: 11000.00 at the start, 50780.45 at the end (44324.84 lent by the central bank, 4544.39 paid back to it)
+Debts at the end: State 42828, companies 786 to the bank
+Bankruptcies: 0 (debts wiped out: 0)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur la fortune                  397
+  aide alimentaire                    39413
+  revenu universel                       56
+
+Log: 104 lines in logs/grid_search/20261214_104153/runs/00000101001/seed_42/log_laws_42.csv

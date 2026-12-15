@@ -1,0 +1,42 @@
+# Grid search, combinaison 00000110011 (généré depuis laws/grid_search/laws.yaml)
+
+- law: impôt sur la fortune
+  description: 1 % par jour de l'épargne qui dépasse 100 pains.
+  rules:
+    - entity: Citizen
+      pays: (self.savings - 100 * price.bread) * 0.01
+      to: State
+      if: self.savings > 100 * price.bread
+
+# Nouvelle loi. Taxe payée par les citoyens à l'achat ; les ventes entre
+# entreprises ne sont pas taxées.
+- law: TVA
+  description: 5,5 % sur le pain, 20 % sur le bois de chauffage.
+  rules:
+    - entity: Company
+      makes: bread
+      adds_to_price: self.price * 0.055
+      to: State
+    - entity: Company
+      makes: firewood
+      adds_to_price: self.price * 0.2
+      to: State
+
+# Nouvelle loi. Peu d'adultes travaillent (une cinquantaine pour 300 habitants à
+# l'an 100) : elle touche la plupart des adultes.
+- law: allocation chômage
+  description: Un pain par jour pour chaque adulte sans emploi.
+  rules:
+    - entity: State
+      pays: price.bread
+      to: adults
+      if: not target.employed
+
+# Ce que l'État n'a pas dépensé retourne aux citoyens : sans cette loi,
+# l'argent des impôts s'accumulerait dans la trésorerie.
+- law: revenu universel
+  description: L'État reverse chaque jour 5 % de sa trésorerie, à parts égales.
+  rules:
+    - entity: State
+      pays: self.treasury * 0.05 / nation.population
+      to: citizens

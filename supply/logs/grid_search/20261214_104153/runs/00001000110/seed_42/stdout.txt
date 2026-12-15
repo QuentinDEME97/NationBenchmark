@@ -1,0 +1,49 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/00001000110/laws.yaml:
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+  - allocation chômage
+      Un pain par jour pour chaque adulte sans emploi.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/00001000110/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/00001000110/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  57 |      1 |      4 |       4 |    0 |      19 | 1.00 |  1.00 |  0.39 |  0.25 | 0.015 |        0 |  27695 |  16870 |      0
+   2 |  54 |      5 |      8 |       6 |    0 |      14 | 1.01 |  1.01 |  0.39 |  0.25 | 0.005 |        0 |  41785 |  31323 |     48
+   3 |  42 |      3 |     15 |      10 |    0 |       9 | 0.99 |  0.97 |  0.39 |  0.25 | 0.004 |        0 |  53688 |  43974 |     48
+   4 |  41 |      3 |      4 |       4 |    0 |      14 | 0.90 |  0.90 |  0.35 |  0.22 | 0.004 |        0 |  64096 |  55334 |     87
+   5 |  30 |      2 |     13 |      11 |    0 |       9 | 0.70 |  0.71 |  0.31 |  0.17 | 0.004 |        0 |  69628 |  61900 |    222
+   6 |  26 |      3 |      7 |       6 |    0 |      14 | 0.62 |  0.61 |  0.67 |  0.15 | 0.003 |        0 |  73809 |  67254 |    230
+   7 |  24 |      1 |      3 |       2 |    0 |       8 | 0.80 |  0.75 |  0.54 |  0.29 | 0.006 |        0 |  76302 |  71182 |     88
+   8 |  21 |      1 |      4 |       2 |    1 |       8 | 0.64 |  0.63 |  0.27 |  0.17 | 0.008 |        0 |  79467 |  75808 |     89
+
+The nation has died out on day 3249.
+
+Companies at the end:
+  well       0 workers, wage 0.81, price 0.216 per L, stock 633 L of water, money 0, debt 3
+  salt works 0 workers, wage 0.83, price 7.116 per kg, stock 98 kg of salt, money 0, debt 15
+  farm       0 workers, wage 0.95, price 0.238 per kg, stock 7800 kg of wheat, money 5194, debt 0
+  mill A     0 workers, wage 0.81, price 0.368 per kg, stock 155 kg of flour, money 67, debt 44
+  mill B     0 workers, wage 81.75, price 0.617 per kg, stock 53 kg of flour, money 249, debt 0
+  bakery A   0 workers, wage 2.95, price 0.357 per piece, stock 0 piece of bread, money 37826, debt 0
+  bakery B   0 workers, wage 0.86, price 0.797 per piece, stock 0 piece of bread, money 37593, debt 0
+  woodcutter 0 workers, wage 107.87, price 0.259 per kg, stock 0 kg of logs, money 36, debt 77
+  sawmill    0 workers, wage 1.09, price 0.322 per kg, stock 12200 kg of firewood, money 437, debt 17
+  bank       0 workers, wage 105.75, lends at 5.0 % a year, owes the central bank 298, money 0
+Money: 11000.00 at the start, 81543.75 at the end (78467.14 lent by the central bank, 7923.39 paid back to it)
+Debts at the end: State 77821, companies 157 to the bank
+Bankruptcies: 1 (debts wiped out: 106)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  impôt sur le revenu                  6285
+  allocations familiales              17987
+  allocation chômage                  58958
+
+Log: 109 lines in logs/grid_search/20261214_104153/runs/00001000110/seed_42/log_laws_42.csv

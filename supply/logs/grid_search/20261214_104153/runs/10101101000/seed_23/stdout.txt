@@ -1,0 +1,55 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/10101101000/laws.yaml:
+  - cotisations patronales
+      Chaque entreprise verse à l'État 25 % de sa masse salariale.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - impôt sur le revenu
+  - impôt sur la fortune
+      1 % par jour de l'épargne qui dépasse 100 pains.
+  - aide alimentaire
+      Deux pains pour qui a faim et n'a plus de quoi en acheter.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/10101101000/seed_23/log.yaml: `law.dividende national`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10101101000/seed_23/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10101101000/seed_23/log.yaml: `law.allocations familiales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10101101000/seed_23/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/10101101000/seed_23/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/10101101000/seed_23/log_laws_23.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  46 |      1 |     15 |      13 |    0 |      10 | 1.76 |  0.89 |  0.69 |  0.44 | 0.015 |        0 |  15502 |   4137 |    281
+   2 |  39 |      1 |      8 |       8 |    0 |       8 | 1.92 |  0.96 |  0.75 |  0.48 | 0.008 |        0 |  20777 |   8914 |    926
+   3 |  31 |      3 |     11 |      11 |    0 |      12 | 1.81 |  0.89 |  1.06 |  0.45 | 0.012 |        0 |  24253 |  12764 |    757
+   4 |  24 |      1 |      8 |       7 |    0 |       8 | 2.09 |  1.05 |  0.84 |  0.54 | 0.164 |        0 |  24405 |  13664 |    298
+   5 |  21 |      1 |      4 |       3 |    0 |      11 | 2.22 |  1.11 |  0.86 |  0.55 | 0.015 |      220 |  25638 |  15039 |    460
+   6 |  17 |      0 |      4 |       0 |    1 |       7 | 2.13 |  1.02 |  0.87 |  0.53 | 0.146 |     1939 |  25592 |  15039 |    728
+   7 |  14 |      2 |      5 |       3 |    0 |       8 | 2.26 |  1.02 |  1.10 |  0.56 | 0.018 |     2683 |  25470 |  15039 |    874
+   8 |  13 |      1 |      2 |       1 |    0 |       7 | 2.10 |  1.06 |  1.03 |  0.52 | 0.363 |     4452 |  25789 |  15039 |   1097
+   9 |  12 |      0 |      1 |       1 |    0 |      10 | 7.67 |  3.72 |  3.02 |  1.91 | 0.111 |     8542 |  26645 |  15039 |   2109
+
+The nation has died out on day 3623.
+
+Companies at the end:
+  well       0 workers, wage 218.79, price 4.039 per L, stock 550 L of water, money 1267, debt 73
+  salt works 0 workers, wage 29.27, price 428.677 per kg, stock 41 kg of salt, money 0, debt 325
+  farm       0 workers, wage 61.88, price 15.430 per kg, stock 8290 kg of wheat, money 1, debt 1699
+  mill A     0 workers, wage 218.79, price 23.946 per kg, stock 0 kg of flour, money 5388, debt 0
+  mill B     0 workers, wage 761.93, price 53.050 per kg, stock 297 kg of flour, money 392, debt 45146
+  bakery A   0 workers, wage 75.10, price 14.771 per piece, stock 0 piece of bread, money 0, debt 3995
+  bakery B   0 workers, wage 29.27, price 14.222 per piece, stock 0 piece of bread, money 238, debt 0
+  woodcutter 0 workers, wage 2010.59, price 5.469 per kg, stock 6000 kg of logs, money 0, debt 121499
+  sawmill    0 workers, wage 29.58, price 19.315 per kg, stock 18855 kg of firewood, money 16835, debt 56719
+  bank       0 workers, wage 690.10, lends at 5.0 % a year, owes the central bank 269203, money 50
+Money: 11000.00 at the start, 291457.38 at the end (287450.66 lent by the central bank, 6993.28 paid back to it)
+Debts at the end: State 15039, companies 229457 to the bank
+Bankruptcies: 1 (debts wiped out: 443)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  cotisations patronales              27077
+  salaire minimum                         -
+  impôt sur le revenu                 70037
+  impôt sur la fortune               150802
+  aide alimentaire                    44769
+
+Log: 121 lines in logs/grid_search/20261214_104153/runs/10101101000/seed_23/log_laws_23.csv

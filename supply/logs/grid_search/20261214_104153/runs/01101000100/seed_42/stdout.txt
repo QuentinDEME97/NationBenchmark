@@ -1,0 +1,51 @@
+Welcome to the Rust Supply !
+Laws from logs/grid_search/20261214_104153/runs/01101000100/laws.yaml:
+  - dividende national
+      Chaque citoyen, enfant compris, possède une part égale de chaque entreprise.
+  - salaire minimum
+      Un jour de travail vaut au moins deux pains.
+  - impôt sur le revenu
+  - allocations familiales
+      Un pain par jour pour chaque enfant, versé sur son propre compte.
+Interest rates: central bank 2.0 %, bank 5.0 % a year
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.cotisations patronales`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.impôt sur la fortune`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.TVA`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.aide alimentaire`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.allocation chômage`: no law of that name, the column stays at 0
+Warning, logs/grid_search/20261214_104153/runs/01101000100/seed_42/log.yaml: `law.revenu universel`: no law of that name, the column stays at 0
+Log every month: logs/grid_search/20261214_104153/runs/01101000100/seed_42/log_laws_42.csv
+
+Year | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans
+   1 |  38 |      1 |     23 |      22 |    0 |      18 | 1.86 |  0.93 |  0.72 |  0.46 | 0.009 |      318 |  11445 |      0 |    323
+   2 |  27 |      3 |     14 |      14 |    0 |       9 | 2.22 |  1.10 |  0.91 |  0.55 | 0.010 |       81 |  11968 |      0 |    733
+   3 |  18 |      2 |     11 |      10 |    0 |      10 | 3.20 |  1.55 |  2.68 |  0.79 | 0.085 |        0 |  13069 |    489 |   1318
+   4 |  14 |      2 |      6 |       5 |    0 |       7 | 4.41 |  1.61 |  1.29 |  0.83 | 0.037 |       73 |  15496 |    670 |   2699
+   5 |  14 |      0 |      0 |       0 |    0 |       7 | 14.28 |  2.21 |  3.12 |  1.12 | 0.227 |     1652 |  31729 |    670 |  15480
+   6 |  14 |      0 |      0 |       0 |    0 |       7 | 69.71 |  2.09 |  2.30 |  1.12 | 1.376 |    18630 | 124641 |    670 |  86639
+   7 |  15 |      1 |      0 |       0 |    0 |       7 | 427.55 |  1.69 |  2.30 |  1.12 | 8.997 |   136989 | 717186 |    670 | 538309
+
+The nation has died out on day 2730.
+
+Companies at the end:
+  well       0 workers, wage 23.09, price 1.381 per L, stock 200 L of water, money 174, debt 0
+  salt works 0 workers, wage 23.09, price 44.075 per kg, stock 15 kg of salt, money 161, debt 0
+  farm       0 workers, wage 13.38, price 3.337 per kg, stock 12410 kg of wheat, money 198, debt 0
+  mill A     0 workers, wage 7230.53, price 26.525 per kg, stock 274 kg of flour, money 0, debt 429544
+  mill B     0 workers, wage 19.05, price 4.336 per kg, stock 136 kg of flour, money 386, debt 0
+  bakery A   0 workers, wage 23.56, price 2.444 per piece, stock 0 piece of bread, money 12, debt 36
+  bakery B   0 workers, wage 7230.53, price 96.442 per piece, stock 0 piece of bread, money 3044, debt 425325
+  woodcutter 0 workers, wage 7230.53, price 17.353 per kg, stock 5000 kg of logs, money 6489, debt 425325
+  sawmill    0 workers, wage 23.56, price 21.520 per kg, stock 8225 kg of firewood, money 40776, debt 4313
+  bank       0 workers, wage 7230.53, lends at 5.0 % a year, owes the central bank 1706270, money 106
+Money: 11000.00 at the start, 1699511.37 at the end (1709848.25 lent by the central bank, 21336.89 paid back to it)
+Debts at the end: State 670, companies 1284543 to the bank
+Bankruptcies: 2 (debts wiped out: 589)
+
+Money moved by each law (-: the law sets limits, it pays nothing itself):
+  dividende national                  32413
+  salaire minimum                         -
+  impôt sur le revenu                358438
+  allocations familiales              21159
+
+Log: 92 lines in logs/grid_search/20261214_104153/runs/01101000100/seed_42/log_laws_42.csv
