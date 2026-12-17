@@ -247,6 +247,12 @@ impl World for Nation {
         if let Some(account) = self.account_mut(to) {
             account.balance += paid;
         }
+        // What a citizen receives counts in what their household has coming in
+        if let EntityRef::Citizen(id) = to {
+            if let Ok(index) = self.citizens.binary_search_by_key(&id, |c| c.id) {
+                self.citizens[index].receive_other_income(paid);
+            }
+        }
         self.count_transfer(from, to, paid);
         paid
     }
@@ -441,5 +447,17 @@ mod tests {
         );
         assert_eq!(nation.treasury.balance, 100.0);
         assert_eq!(nation.balance(EntityRef::Citizen(1)), 0.0);
+    }
+
+    #[test]
+    fn a_law_payment_received_counts_in_what_comes_in_and_a_tax_paid_takes_nothing_off() {
+        let mut nation = family();
+        nation.treasury.balance = 100.0;
+
+        nation.transfer(EntityRef::State, EntityRef::Citizen(1), 30.0);
+        nation.transfer(EntityRef::Citizen(1), EntityRef::State, 15.0);
+
+        // A month's average: 30 received today is 1.0 a day
+        assert!((nation.citizens[0].other_income - 1.0).abs() < 1e-12);
     }
 }

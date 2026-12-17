@@ -37,10 +37,13 @@ pub const COLD_DEATH_FACTOR: f64 = 5.0; // a day without heating multiplies the 
 pub const MAX_PRICE_AVERAGE: f64 = 1.75; // max bread price at 0 on Spending
 pub const MAX_PRICE_PER_SPENDING: f64 = 2.0; // so up to 3.75 for the biggest spender
 pub const MAX_PRICE_FLOOR: f64 = 0.25; // even the stingiest buys bread at this price
-pub const ACCEPTED_WAGE_BREADS: f64 = 1.5; // lowest wage accepted at 0 on Spending and Work, in breads
-pub const ACCEPTED_WAGE_PER_SPENDING: f64 = 0.5; // a big spender (+1) asks for 0.5 bread more
-pub const ACCEPTED_WAGE_PER_WORK: f64 = 0.5; // a hard worker (+1) settles for 0.5 bread less
+// The lowest wage accepted is a factor times what the household lacks without this job,
+// and at least a bread: 1.5 at 0 on Spending and Work
+pub const ACCEPTED_WAGE_FACTOR: f64 = 1.5;
+pub const ACCEPTED_WAGE_PER_SPENDING: f64 = 0.5; // a big spender (+1) asks for twice what is lacking
+pub const ACCEPTED_WAGE_PER_WORK: f64 = 0.5; // a hard worker (+1) settles for what is lacking
 pub const NEED_SAVINGS_BREADS: f64 = 10.0; // under these savings a citizen is in need
+pub const INCOME_DAYS: f64 = 30.0; // what comes in besides wages is averaged over about a month
 
 // Savings a citizen keeps safe: never spent at the inn, nor put into a company
 pub const SAVINGS_CUSHION_BREADS: f64 = 30.0;
@@ -155,6 +158,10 @@ pub struct Citizen {
     /// Disposable income received since the 1st of January: wages, the owner's share,
     /// law payments received less law payments made (see accounts.rs)
     pub income: f64,
+    /// What comes in a day besides wages, averaged over about a month: the owner's share
+    /// and the law payments received (taxes paid are not taken off). The household counts
+    /// it to know what it lacks (see `lowest_wage_accepted`).
+    pub other_income: f64,
     /// True once the citizen has formed a couple: a later one is not a first union
     pub partnered_before: bool,
 }
@@ -183,6 +190,7 @@ impl Citizen {
             happiness: 0.0,
             grief: 0.0,
             income: 0.0,
+            other_income: 0.0,
             partnered_before: false,
         }
     }
@@ -196,18 +204,30 @@ impl Citizen {
         (MAX_PRICE_AVERAGE + MAX_PRICE_PER_SPENDING * spending).max(MAX_PRICE_FLOOR)
     }
 
-    /// The lowest wage the citizen accepts for a job: a big spender asks for more, a hard
-    /// worker settles for less. Nobody works for less than the price of a bread, and a
-    /// citizen in need takes any job that pays that.
-    pub fn lowest_wage_accepted(&self, bread_price: f64) -> f64 {
+    /// The lowest wage the citizen accepts for a job: a factor times what their household
+    /// lacks a day without this job (see `Nation::household_shortfalls`), and at least
+    /// times a bread. The factor is 1.5 at 0 on Spending and Work: a big spender asks for
+    /// more, a hard worker settles for less. Nobody works for less than the price of a
+    /// bread, and a citizen in need takes any job that pays that.
+    pub fn lowest_wage_accepted(&self, bread_price: f64, household_lacks: f64) -> f64 {
         if self.is_in_need(bread_price) {
             return bread_price;
         }
         let spending = self.genome.trait_value(Trait::Spending);
         let work = self.genome.trait_value(Trait::Work);
-        let breads = ACCEPTED_WAGE_BREADS + ACCEPTED_WAGE_PER_SPENDING * spending
+        let factor = ACCEPTED_WAGE_FACTOR + ACCEPTED_WAGE_PER_SPENDING * spending
             - ACCEPTED_WAGE_PER_WORK * work;
-        bread_price * breads.max(1.0)
+        (factor * household_lacks.max(bread_price)).max(bread_price)
+    }
+
+    /// Money other than a wage comes in: it counts in the average of the last month.
+    pub fn receive_other_income(&mut self, amount: f64) {
+        self.other_income += amount / INCOME_DAYS;
+    }
+
+    /// A new day: the average of what came in besides wages forgets a thirtieth of itself.
+    pub fn age_other_income(&mut self) {
+        self.other_income *= 1.0 - 1.0 / INCOME_DAYS;
     }
 
     /// A lazy citizen (-0.4 or less on Work) looks for work only when in need. Everybody
@@ -623,35 +643,67 @@ mod tests {
 
     #[test]
     fn a_spender_asks_for_a_higher_wage_and_a_hard_worker_for_a_lower_one() {
+        // A household that lacks nothing: the factor applies to a bread
         let mut citizen = Citizen::new(1, 0, Gender::Female);
-        assert_eq!(citizen.lowest_wage_accepted(2.0), 3.0); // 1.5 breads at 2.0 each
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 0.0), 3.0); // 1.5 breads at 2.0 each
 
         citizen.genome = Genome::default()
             .with_trait(Trait::Spending, true)
             .with_trait(Trait::Work, false);
-        assert_eq!(citizen.lowest_wage_accepted(2.0), 5.0); // 2.5 breads
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 0.0), 5.0); // 2.5 breads
 
         citizen.genome = Genome::default().with_trait(Trait::Work, true);
-        assert_eq!(citizen.lowest_wage_accepted(2.0), 2.0); // 1 bread
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 0.0), 2.0); // 1 bread
 
         citizen.genome = Genome::default()
             .with_trait(Trait::Spending, false)
             .with_trait(Trait::Work, true);
-        assert_eq!(citizen.lowest_wage_accepted(2.0), 2.0); // 0.5 bread, raised to 1
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 0.0), 2.0); // 0.5 bread, raised to 1
+    }
+
+    #[test]
+    fn a_citizen_asks_for_a_factor_of_what_their_household_lacks() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 6.0), 9.0); // 1.5 × 3 breads
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 1.0), 3.0); // at least 1.5 × a bread
+
+        citizen.genome = Genome::default().with_trait(Trait::Work, true);
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 6.0), 6.0); // 1 × 3 breads
+
+        citizen.genome = Genome::default()
+            .with_trait(Trait::Spending, false)
+            .with_trait(Trait::Work, true);
+        assert_eq!(citizen.lowest_wage_accepted(2.0, 6.0), 3.0); // 0.5 × 3 breads
+    }
+
+    #[test]
+    fn what_comes_in_besides_wages_is_averaged_over_about_a_month() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        for _ in 0..1000 {
+            citizen.age_other_income();
+            citizen.receive_other_income(2.0); // 2.0 every day
+        }
+        assert!((citizen.other_income - 2.0).abs() < 1e-6);
+
+        for _ in 0..30 {
+            citizen.age_other_income(); // a month with nothing
+        }
+        assert!((citizen.other_income - 2.0 * (29.0_f64 / 30.0).powi(30)).abs() < 1e-9);
+        assert!(citizen.other_income < 0.8);
     }
 
     #[test]
     fn a_citizen_in_need_takes_any_job_that_pays_a_bread() {
         let mut spender = Citizen::new(1, 0, Gender::Female); // 100 in savings
         spender.genome = Genome::default().with_trait(Trait::Spending, true);
-        assert_eq!(spender.lowest_wage_accepted(1.0), 2.0);
+        assert_eq!(spender.lowest_wage_accepted(1.0, 3.0), 6.0); // her household lacks 3 breads
 
         spender.bank_account.balance = 9.0; // under 10 breads
-        assert_eq!(spender.lowest_wage_accepted(1.0), 1.0);
+        assert_eq!(spender.lowest_wage_accepted(1.0, 3.0), 1.0);
 
         spender.bank_account.balance = 100.0;
         spender.food_reserve = 1.0; // hungry
-        assert_eq!(spender.lowest_wage_accepted(1.0), 1.0);
+        assert_eq!(spender.lowest_wage_accepted(1.0, 3.0), 1.0);
     }
 
     #[test]

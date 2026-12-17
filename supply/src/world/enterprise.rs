@@ -395,6 +395,7 @@ impl Nation {
             company.bank_account.balance -= share;
             self.citizens[index].bank_account.balance += share;
             self.citizens[index].income += share;
+            self.citizens[index].receive_other_income(share);
             self.accounts.owners_share += share;
         }
     }

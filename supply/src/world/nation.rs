@@ -16,7 +16,7 @@ use super::people::{
     Gender, Hunger, MAX_BEER_PER_EVENING, MIN_BEER_PER_EVENING, PREGNANCY_DAYS, Pregnancy,
     WOOD_PER_HOUSEHOLD, can_form_couple, daily_conception_chance,
 };
-use crate::calendar::{DAYS_PER_YEAR, Day, is_winter};
+use crate::calendar::{DAYS_PER_YEAR, Day, WINTER_LENGTH, is_winter};
 use crate::law::{Action, EntityRef, Legislation};
 
 /// Customers do not notice a few percent: prices within 5 % of the cheapest count
@@ -314,6 +314,9 @@ impl Nation {
         for company in &mut self.companies {
             company.start_day();
         }
+        for citizen in &mut self.citizens {
+            citizen.age_other_income();
+        }
         self.labor_market(legislation, rng);
         self.produce();
         self.buy_inputs(rng);
@@ -377,7 +380,7 @@ impl Nation {
     ///    when the law allows it;
     /// 2. unemployed adults, in random order, take the best paid open job;
     /// 3. wages move for tomorrow: up where a job seeker turned a job down because it
-    ///    paid too little, down where people still look for work.
+    ///    paid too little and nobody took it, down where people still look for work.
     fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) {
         let today = self.day;
         let bread_price = self.bread_price();
@@ -435,7 +438,9 @@ impl Nation {
         }
 
         // 2. Unemployed adults who look for work take the best paid open job, if it pays
-        //    them enough. A lazy citizen looks only once their savings run low.
+        //    them enough for what their household lacks. A lazy citizen looks only once
+        //    their savings run low.
+        let (household_of, mut lacks) = self.household_shortfalls();
         let mut seekers: Vec<usize> = (0..self.citizens.len())
             .filter(|&i| self.citizens[i].is_seeking_work(today, bread_price))
             .collect();
@@ -446,12 +451,14 @@ impl Nation {
             let best_job = (0..self.companies.len())
                 .filter(|&c| open_jobs[c] > 0)
                 .max_by(|&a, &b| self.companies[a].wage.total_cmp(&self.companies[b].wage));
-            let accepted = self.citizens[i].lowest_wage_accepted(bread_price);
+            let household = household_of[i];
+            let accepted = self.citizens[i].lowest_wage_accepted(bread_price, lacks[household]);
             match best_job {
                 Some(c) if self.companies[c].wage >= accepted => {
                     self.citizens[i].employer = Some(c);
                     self.citizens[i].hired_day = today;
                     open_jobs[c] -= 1;
+                    lacks[household] -= self.companies[c].wage; // the others know it at once
                 }
                 // The best open job pays them too little, and so do all the others: they
                 // stay open, and their wages rise
@@ -475,8 +482,10 @@ impl Nation {
             .map(|company| company.wage)
             .fold(0.0, f64::max);
         for (c, company) in self.companies.iter_mut().enumerate() {
-            // A job nobody applied for keeps its wage: a higher one would bring nobody
-            if turned_down[c] {
+            // A job turned down rises only if it is still open: a company that found
+            // someone else keeps its wage. A job nobody applied for keeps its wage too:
+            // a higher one would bring nobody.
+            if turned_down[c] && open_jobs[c] > 0 {
                 company.wage *= WAGE_UP;
             } else if still_seeking > 0 {
                 company.wage *= WAGE_DOWN;
@@ -490,6 +499,42 @@ impl Nation {
                 company.wage = company.wage.min(max_wage);
             }
         }
+    }
+
+    /// The household of each citizen (by position of the citizen), and what each household
+    /// lacks a day: a bread for each member and the firewood of a winter spread over the
+    /// year, less what comes in. What comes in is the wage of the members who have a job,
+    /// and what they receive besides wages (see `Citizen::other_income`). Negative when
+    /// more comes in than the household needs.
+    pub(super) fn household_shortfalls(&self) -> (Vec<usize>, Vec<f64>) {
+        let prices = self.prices();
+        let bread = prices.get(&BREAD).copied().unwrap_or(0.0);
+        let firewood = prices.get(&FIREWOOD).copied().unwrap_or(0.0);
+        let heating = WOOD_PER_HOUSEHOLD * WINTER_LENGTH as f64 / DAYS_PER_YEAR as f64 * firewood;
+
+        let households = self.households();
+        let mut household_of = vec![0; self.citizens.len()];
+        let mut lacks = Vec::with_capacity(households.len());
+        for (household, members) in households.into_iter().enumerate() {
+            let needs = bread * members.len() as f64 + heating;
+            let comes_in: f64 = members
+                .iter()
+                .map(|&i| {
+                    let member = &self.citizens[i];
+                    let wage = if member.employer.is_some() {
+                        member.wage_today
+                    } else {
+                        0.0
+                    };
+                    wage + member.other_income
+                })
+                .sum();
+            lacks.push(needs - comes_in);
+            for i in members {
+                household_of[i] = household;
+            }
+        }
+        (household_of, lacks)
     }
 
     /// The wage floor the law sets for every worker of this company: the lowest of their
@@ -1268,6 +1313,64 @@ mod tests {
     }
 
     #[test]
+    fn a_household_lacks_its_bread_and_winter_wood_less_what_comes_in() {
+        let mut nation = nation_with_couple(); // bread at 1.0
+        nation.companies.push(sawmill_company()); // firewood at 0.02 a kg
+        for age in [5, 8] {
+            nation.add_citizen(age, Gender::Female);
+            let child = nation.citizens.len() - 1;
+            nation.citizens[child].mother_id = Some(1);
+            nation.citizens[child].other_income = 1.0; // a bread a day from a law
+        }
+        nation.citizens[1].employer = Some(0);
+        nation.citizens[1].wage_today = 2.0;
+
+        let (household_of, lacks) = nation.household_shortfalls();
+
+        assert!(household_of.iter().all(|&h| h == household_of[0])); // one household
+        let heating = 15.0 * 151.0 / 365.0 * 0.02; // a winter of wood, spread over the year
+        let expected = 4.0 + heating - 2.0 - 2.0;
+        assert!((lacks[household_of[0]] - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_citizen_whose_partner_works_settles_for_a_lower_wage() {
+        let mut nation = nation_with_couple(); // the bakery pays 1.0: one bread
+        stock_the_bakery(&mut nation);
+        nation.citizens[0].genome = Genome::default(); // asks 1.5 times what is lacking
+        nation.companies[0].wage = 1.5;
+        nation.companies.push(water_company());
+        nation.citizens[1].employer = Some(1); // her partner works at the well
+
+        // He has not been paid yet: the couple lacks two breads, and she asks for 3.0
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, None);
+
+        // He earns two breads a day: the couple lacks nothing, and she asks for 1.5
+        nation.citizens[1].wage_today = 2.0;
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, Some(0));
+    }
+
+    #[test]
+    fn a_job_turned_down_but_taken_by_another_seeker_keeps_its_wage() {
+        let mut nation = nation_with_couple();
+        for _ in 0..4 {
+            nation.add_citizen(30, Gender::Male);
+        }
+        for citizen in &mut nation.citizens {
+            citizen.genome = Genome::default(); // asks 1.5 breads a day, and has savings
+        }
+        nation.citizens[5].bank_account.balance = 5.0; // in need: takes a job that pays a bread
+        nation.companies.push(water_company()); // one job, paying a bread
+
+        nation.labor_market(&Legislation::none(), &mut rng());
+
+        assert_eq!(nation.citizens[5].employer, Some(1));
+        assert!(nation.companies[1].wage <= START_WAGE);
+    }
+
+    #[test]
     fn a_job_lasts_until_the_company_lets_the_worker_go() {
         let mut nation = nation_with_couple();
         stock_the_bakery(&mut nation);
@@ -1453,13 +1556,18 @@ mod tests {
         let mut nation = nation_with_couple(); // the bakery pays 1.0: one bread
         stock_the_bakery(&mut nation);
         for citizen in &mut nation.citizens {
-            citizen.genome = Genome::default(); // asks for 1.5 breads
+            citizen.genome = Genome::default(); // asks 1.5 times what the household lacks
         }
 
+        // Nothing comes in: the couple lacks two breads, and each asks for 3.0
         nation.labor_market(&Legislation::none(), &mut rng());
         assert_eq!(nation.workers_of(0), 0);
 
-        nation.companies[0].wage = 1.5;
+        nation.companies[0].wage = 2.9;
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.workers_of(0), 0);
+
+        nation.companies[0].wage = 3.0;
         nation.labor_market(&Legislation::none(), &mut rng());
         assert_eq!(nation.workers_of(0), 2);
     }
@@ -1484,6 +1592,7 @@ mod tests {
     #[test]
     fn every_company_keeps_one_worker() {
         let mut nation = nation_with_couple(); // the bakery has nothing to bake with
+        nation.companies[0].wage = 2.0; // the two breads the couple lacks
 
         nation.labor_market(&Legislation::none(), &mut rng());
 
