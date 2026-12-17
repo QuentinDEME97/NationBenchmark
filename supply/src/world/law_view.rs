@@ -116,6 +116,12 @@ impl World for Nation {
                 let owner = self.companies.get(company).and_then(|c| c.owner);
                 self.citizens_where(|c| Some(c.id) == owner)
             }
+            (Relation::Public, EntityRef::Company(company)) => {
+                match self.public_company_of(company) {
+                    Some(public) => vec![EntityRef::Company(public)],
+                    None => vec![],
+                }
+            }
             (Relation::Employer, EntityRef::Citizen(id)) => {
                 match self.citizen(id).and_then(|c| c.employer) {
                     Some(company) => vec![EntityRef::Company(company)],
@@ -160,6 +166,7 @@ impl World for Nation {
                     "debt" => company.debt,
                     "workers" => self.workers_of(index) as f64,
                     "private" => truth(company.is_private()),
+                    "ownerless" => truth(company.ownerless_since.is_some()),
                     _ => 0.0,
                 }
             }

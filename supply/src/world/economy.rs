@@ -399,13 +399,19 @@ pub struct Company {
     pub cost_price: f64,
     /// Days in a row with too much left in the evening (see `adjust_market`)
     pub days_unsold: u32,
-    /// The citizen who founded the company, or who inherited it. None for a public
-    /// company, which belongs to the State.
+    /// The citizen who founded the company, or who inherited it or took it over. None
+    /// for a public company, which belongs to the State, and for a private company whose
+    /// owner left it or died without heir.
     pub owner: Option<u32>,
-    /// A private company that failed, or whose owner died without heir. It stays in the
-    /// list, so that the other companies keep their place, but it makes and sells nothing.
+    /// The day a private company lost its owner: it waits for a buyer (see
+    /// enterprise.rs). None while it has an owner, and for a public company.
+    pub ownerless_since: Option<Day>,
+    /// A private company that failed, that waited in vain for a buyer, or that merged
+    /// into a public company. It stays in the list, so that the other companies keep
+    /// their place, but it makes and sells nothing.
     pub closed: bool,
-    /// Hectares of a farm, all sown every year (0 for a company without a season)
+    /// Hectares of a farm, all sown every year (0 for a company without a season). It
+    /// grows when the customers ask for more (see `clear_land`).
     pub land: u32,
 }
 
@@ -436,6 +442,7 @@ impl Company {
             cost_price: 0.0,
             days_unsold: 0,
             owner: None,
+            ownerless_since: None,
             closed: false,
             land: 0,
         }
@@ -454,9 +461,16 @@ impl Company {
         self.output() == LOANS
     }
 
-    /// A private company belongs to a citizen; the others belong to the State.
+    /// A private company belongs to a citizen, or waits for a buyer; the others belong
+    /// to the State.
     pub fn is_private(&self) -> bool {
-        self.owner.is_some()
+        self.owner.is_some() || self.ownerless_since.is_some()
+    }
+
+    /// What the company is worth to a buyer: its money, and what its goods and its work
+    /// in progress cost to make, less its debts. Negative when it owes more.
+    pub fn net_value(&self) -> f64 {
+        self.bank_account.balance + self.stock_cost + self.work_cost - self.debt
     }
 
     /// The instalments of all its loans due on that day.
@@ -543,6 +557,7 @@ impl Company {
 
     /// Starts as many of the wanted batches as the workers and the inputs allow.
     pub fn start_batches(&mut self, today: Day, workers: usize) {
+        self.clear_land(today);
         let wanted = self.batches_wanted(today);
         let recipe = &self.factory.recipes[0];
 
@@ -578,6 +593,18 @@ impl Company {
             started += 1;
         }
         self.held_back = started < wanted || !recipe.in_season(today);
+    }
+
+    /// When its season opens, a farm whose customers ask for more than its land gives
+    /// clears the land they need, with a quarter more (`LAND_MARGIN`), as a new farm gets.
+    /// Its demand counts the customers it turned away. It never gives land back.
+    fn clear_land(&mut self, today: Day) {
+        let Some((first, _)) = self.recipe().season else {
+            return;
+        };
+        if today.rem_euclid(DAYS_PER_YEAR) == first {
+            self.land = self.land.max(self.recipe().land_for(self.demand_ema));
+        }
     }
 
     /// Batches whose time is up put their outputs in stock. They take their share of the
@@ -1270,6 +1297,7 @@ mod tests {
         let mut farm = test_farm();
         farm.inventory.add(WHEAT, 200.0);
         farm.land = 1; // one hectare to sow this season
+        farm.demand_ema = 0.0; // and no customer to clear more for
 
         farm.start_batches(100, 10);
         assert_eq!(farm.inventory.get(WHEAT), 100.0); // seed is in the ground
@@ -1359,6 +1387,7 @@ mod tests {
     fn a_farm_sows_its_own_wheat_at_what_it_cost() {
         let mut farm = test_farm(); // 100 kg of seed a hectare
         farm.land = 1;
+        farm.demand_ema = 0.0; // no customer to clear more land for
         farm.inventory.add(WHEAT, 400.0);
         farm.stock_cost = 400.0; // a kilo cost 1
 
@@ -1442,6 +1471,26 @@ mod tests {
         assert_eq!(farm.batches_wanted(100), 5);
         farm.batches_in_progress = vec![109, 109];
         assert_eq!(farm.batches_wanted(101), 3); // the hectares not sown yet
+    }
+
+    #[test]
+    fn a_farm_clears_the_land_its_customers_need_when_its_season_opens_and_keeps_it() {
+        let mut farm = test_farm(); // sows from day 100 to day 110, 300 kg net a hectare
+        farm.land = 10;
+        farm.inventory.add(WHEAT, 100_000.0);
+        farm.demand_ema = 30.0; // 46 hectares, with a quarter more
+
+        farm.start_batches(99, 1_000); // not yet its season
+        assert_eq!(farm.land, 10);
+        farm.start_batches(100, 1_000);
+        assert_eq!(farm.land, 46);
+        assert_eq!(farm.batches_in_progress.len(), 46); // all of it sown
+
+        // Its customers leave: the land stays
+        farm.batches_in_progress.clear();
+        farm.demand_ema = 1.0;
+        farm.start_batches(100 + 365, 1_000);
+        assert_eq!(farm.land, 46);
     }
 
     #[test]

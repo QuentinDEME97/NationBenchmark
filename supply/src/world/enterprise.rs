@@ -1,9 +1,15 @@
 //! Companies founded by citizens. An entrepreneur spots an opportunity, puts in their
-//! savings and a loan from the bank, and works there without a wage. A new farm borrows
-//! enough to last until its first harvest, and pays nothing back before it. Every
-//! evening the owner takes a tenth of the spare money. A private company that fails
-//! closes for good, and it passes to an heir when its owner dies. All of this is
-//! behaviour, not law.
+//! savings and a loan from the bank, and works there for the company's wage. A new farm
+//! borrows enough to last until its first harvest, and pays nothing back before it.
+//! Every evening the owner also takes a tenth of the spare money. A private company that
+//! fails closes for good, and it passes to an heir when its owner dies.
+//!
+//! An owner whom the company cannot pay works on while their savings last; in need, they
+//! leave it to look for a job. A company without owner (left, or whose owner died without
+//! heir) waits a month for a buyer: an entrepreneur who spots its trade takes it over
+//! instead of founding one. Without a buyer, it merges into the public company of its
+//! trade if a law says so (`merges_into`), or else it closes. All of this is behaviour,
+//! except the merger, which is law.
 
 use std::collections::HashSet;
 
@@ -13,6 +19,8 @@ use super::economy::{Company, Factory};
 use super::genome::Trait;
 use super::nation::Nation;
 use super::people::{Citizen, SAVINGS_CUSHION_BREADS};
+use crate::calendar::Day;
+use crate::law::{EntityRef, Legislation};
 
 /// An entrepreneur looks for an opportunity about once a year.
 pub const LOOKS_PER_DAY: f64 = 1.0 / 365.0;
@@ -23,6 +31,8 @@ pub const CAPITAL_BREADS: f64 = 100.0;
 pub const UNDERCUT: f64 = 0.95;
 /// Every evening, the owner takes this share of the company's spare money.
 pub const OWNER_SHARE: f64 = 0.1;
+/// A company without owner waits a month for a buyer.
+pub const TAKEOVER_DAYS: Day = 30;
 
 /// What an entrepreneur looks at to choose a trade.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,8 +127,10 @@ impl Nation {
     }
 
     /// Each entrepreneur (Daring +0.4 or more) who owns no company looks for an
-    /// opportunity about once a year, following a signal drawn from their Daring.
-    pub fn found_companies(&mut self, rng: &mut StdRng) {
+    /// opportunity about once a year, following a signal drawn from their Daring. In a
+    /// trade where a company waits for a buyer, they take it over instead of founding one.
+    /// Returns the number of companies taken over.
+    pub fn found_companies(&mut self, rng: &mut StdRng) -> u32 {
         let today = self.day;
         let owners: HashSet<u32> = self
             .companies
@@ -136,11 +148,143 @@ impl Nation {
             }
         }
 
+        let mut taken_over = 0;
         for founder in founders {
             let daring = self.citizens[founder].genome.trait_value(Trait::Daring);
             if let Some(trade) = self.spot(Signal::choose(daring, rng)) {
-                self.found_company(founder, &trade);
+                match self.waiting_for_a_buyer(&trade) {
+                    Some(c) => {
+                        self.take_over(founder, c);
+                        taken_over += 1;
+                    }
+                    None => {
+                        self.found_company(founder, &trade);
+                    }
+                }
             }
+        }
+        taken_over
+    }
+
+    /// The company of this trade that has waited longest for a buyer, if any.
+    fn waiting_for_a_buyer(&self, trade: &Trade) -> Option<usize> {
+        trade
+            .companies
+            .iter()
+            .filter_map(|&c| self.companies[c].ownerless_since.map(|since| (since, c)))
+            .min()
+            .map(|(_, c)| c)
+    }
+
+    /// An entrepreneur takes over a company that waits for a buyer. They pay what it is
+    /// worth (see `net_value`; nothing if it owes more) to the State, which inherited
+    /// it: their savings above their cushion first, and the bank lends the company the
+    /// rest, as it does to found one. The company keeps its goods, its money, its debts
+    /// and its workers. The buyer leaves their job to work there.
+    pub fn take_over(&mut self, buyer: usize, c: usize) {
+        let price = self.companies[c].net_value().max(0.0);
+        let spare =
+            self.citizens[buyer].bank_account.balance - SAVINGS_CUSHION_BREADS * self.bread_price();
+        let own = spare.clamp(0.0, price);
+        self.citizens[buyer].bank_account.balance -= own;
+        self.treasury.balance += own;
+
+        // The rest: lent to the company, which passes it on to the State
+        let first_due = first_instalment_day(&self.companies[c], self.day);
+        let lent = self.lend_to_found(c, price - own, first_due);
+        self.companies[c].bank_account.balance -= lent;
+        self.treasury.balance += lent;
+
+        let company = &mut self.companies[c];
+        company.owner = Some(self.citizens[buyer].id);
+        company.ownerless_since = None;
+        let citizen = &mut self.citizens[buyer];
+        citizen.employer = Some(c);
+        citizen.hired_day = self.day;
+    }
+
+    /// An owner leaves their company to look for a job: it can no longer pay them, and
+    /// they are in need. The company waits for a buyer.
+    pub fn leave_company(&mut self, owner: usize, c: usize) {
+        self.citizens[owner].employer = None;
+        let company = &mut self.companies[c];
+        company.owner = None;
+        company.ownerless_since = Some(self.day);
+    }
+
+    /// A company that found no buyer within a month merges into the public company of
+    /// its trade if a law says so (`merges_into`); otherwise it closes for good.
+    /// Returns the number of companies merged.
+    pub fn settle_ownerless_companies(&mut self, legislation: &Legislation) -> u32 {
+        let mut merged = 0;
+        for c in 0..self.companies.len() {
+            let company = &self.companies[c];
+            let Some(since) = company.ownerless_since else {
+                continue;
+            };
+            if company.closed || self.day < since + TAKEOVER_DAYS {
+                continue;
+            }
+            match legislation.merges(self, EntityRef::Company(c)) {
+                Some(EntityRef::Company(public)) => {
+                    self.merge(c, public);
+                    merged += 1;
+                }
+                _ => self.close_company(c),
+            }
+        }
+        merged
+    }
+
+    /// The public company that would take this one in: the open public company that
+    /// makes the same thing and sells the most, this one aside. None if there is none.
+    pub fn public_company_of(&self, c: usize) -> Option<usize> {
+        let demand = |c: usize| self.companies[c].demand_ema;
+        self.producers_of(self.companies[c].output())
+            .into_iter()
+            .filter(|&other| other != c && !self.companies[other].is_private())
+            .max_by(|&a, &b| demand(a).total_cmp(&demand(b)).then(b.cmp(&a)))
+    }
+
+    /// A company merges into another: its goods and what they cost, its work in
+    /// progress, its land, its money, its loans and its workers pass to the other, which
+    /// also gets its customers. It closes, empty. Its workers keep their seniority.
+    fn merge(&mut self, c: usize, into: usize) {
+        for citizen in &mut self.citizens {
+            if citizen.employer == Some(c) {
+                citizen.employer = Some(into);
+            }
+        }
+        let gone = &mut self.companies[c];
+        let stock = std::mem::take(&mut gone.inventory.stock);
+        let batches = std::mem::take(&mut gone.batches_in_progress);
+        let loans = std::mem::take(&mut gone.loans);
+        let money = std::mem::take(&mut gone.bank_account.balance);
+        let stock_cost = std::mem::take(&mut gone.stock_cost);
+        let work_cost = std::mem::take(&mut gone.work_cost);
+        let debt = std::mem::take(&mut gone.debt);
+        let land = std::mem::take(&mut gone.land);
+        let demand = gone.demand_ema;
+        let revenue = gone.revenue_ema;
+        gone.planned_output = 0.0;
+        gone.closed = true;
+
+        let public = &mut self.companies[into];
+        for (item, quantity) in stock {
+            public.inventory.add(item, quantity);
+        }
+        public.batches_in_progress.extend(batches);
+        public.loans.extend(loans);
+        public.bank_account.balance += money;
+        public.stock_cost += stock_cost;
+        public.work_cost += work_cost;
+        public.debt += debt;
+        public.land += land;
+        public.demand_ema += demand;
+        public.revenue_ema += revenue;
+        let stock = public.inventory.get(public.output());
+        if stock > 0.0 {
+            public.cost_price = public.stock_cost / stock;
         }
     }
 
@@ -184,12 +328,7 @@ impl Nation {
             }
         }
 
-        // A farm pays nothing back before its first harvest
-        let first_due = if recipe.season.is_some() {
-            self.day + company.days_until_harvest(self.day)
-        } else {
-            self.day + 1
-        };
+        let first_due = first_instalment_day(&company, self.day); // a farm: after its harvest
 
         // The capital: no money appears, it comes from the founder and from a loan
         let capital = self.founding_capital(&company);
@@ -260,7 +399,7 @@ impl Nation {
 
     /// A private company closes for good. Its workers leave; its money pays back what it
     /// can of its debt, and the rest of the debt is wiped out, as in a bankruptcy. What is
-    /// left goes to its owner, or to the State if the owner is dead. Its stock is lost.
+    /// left goes to its owner, or to the State if it has none. Its stock is lost.
     pub fn close_company(&mut self, c: usize) {
         for citizen in &mut self.citizens {
             if citizen.employer == Some(c) {
@@ -292,8 +431,9 @@ impl Nation {
     }
 
     /// When an owner dies, their companies pass to their partner, or else to their
-    /// eldest child; the heir does not have to work there. Without heir, they close.
-    /// An heir may own several companies: one they founded, others they inherited.
+    /// eldest child; the heir does not have to work there. Without heir, the State
+    /// inherits them and they wait for a buyer. An heir may own several companies: one
+    /// they founded, others they inherited.
     pub fn pass_on_companies(&mut self, dead: &Citizen) {
         let alive = |id: &u32| self.citizens.iter().any(|c| c.id == *id);
         let partner = dead.partner_id.filter(alive);
@@ -309,9 +449,13 @@ impl Nation {
             if self.companies[c].closed || self.companies[c].owner != Some(dead.id) {
                 continue;
             }
+            let company = &mut self.companies[c];
             match heir {
-                Some(heir) => self.companies[c].owner = Some(heir),
-                None => self.close_company(c),
+                Some(heir) => company.owner = Some(heir),
+                None => {
+                    company.owner = None;
+                    company.ownerless_since = Some(self.day);
+                }
             }
         }
     }
@@ -319,6 +463,16 @@ impl Nation {
     /// Companies that are still open, the bank included.
     pub fn open_companies(&self) -> usize {
         self.companies.iter().filter(|c| !c.closed).count()
+    }
+}
+
+/// The first day a founding loan is paid back: the next day, but for a farm, its next
+/// harvest.
+fn first_instalment_day(company: &Company, today: Day) -> Day {
+    if company.recipe().season.is_some() {
+        today + company.days_until_harvest(today)
+    } else {
+        today + 1
     }
 }
 
@@ -343,6 +497,7 @@ mod tests {
     use rand::SeedableRng;
 
     use super::*;
+    use crate::law::Legislation;
     use crate::world::economy::{BREAD, FLOUR, LOANS, Recipe, SALT, WATER, WHEAT, YEAST};
     use crate::world::finance::{FOUNDING_LOAN_DAYS, MAX_LOAN_DAYS};
     use crate::world::genome::Genome;
@@ -574,13 +729,136 @@ mod tests {
         assert!(!nation.companies[new].closed);
     }
 
-    #[test]
-    fn without_heir_a_company_closes_and_the_state_gets_its_money() {
-        let mut nation = nation_with_entrepreneur(200.0);
-        let new = found_a_bakery(&mut nation);
+    /// The law that makes a company without buyer merge into the public company of its
+    /// trade.
+    fn merger_law() -> Legislation {
+        Legislation::parse(
+            "- law: fusion
+  rules:
+    - entity: Company
+      merges_into: public",
+        )
+        .unwrap()
+    }
 
+    /// The bakery founded by the entrepreneur of `nation_with_entrepreneur`, whose
+    /// founder dies without heir. It sells at 1.0, like the other: bread costs 1.0.
+    fn bakery_without_owner(nation: &mut Nation) -> usize {
+        let new = found_a_bakery(nation);
+        nation.companies[new].price = 1.0;
         let founder = nation.citizens.remove(0);
         nation.pass_on_companies(&founder);
+        new
+    }
+
+    #[test]
+    fn without_heir_a_company_waits_a_month_for_a_buyer_then_closes() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation);
+        assert!(!nation.companies[new].closed);
+        assert_eq!(nation.companies[new].owner, None);
+        assert_eq!(nation.companies[new].ownerless_since, Some(0));
+        assert!(nation.companies[new].is_private()); // no dividend for all
+
+        nation.day = TAKEOVER_DAYS - 1;
+        nation.settle_ownerless_companies(&Legislation::none());
+        assert!(!nation.companies[new].closed);
+
+        // No buyer, no law: it closes, and the State inherits its money
+        nation.day = TAKEOVER_DAYS;
+        assert_eq!(nation.settle_ownerless_companies(&Legislation::none()), 0);
+        assert!(nation.companies[new].closed);
+        assert!((nation.treasury.balance - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_buyer_pays_what_the_company_is_worth_to_the_state_and_works_there() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation); // 100 in the bank, no debt
+        nation.companies[new].stock_cost = 10.0;
+        nation.add_citizen(40, Gender::Male); // id 2
+        nation.citizens[0].bank_account.balance = 200.0; // 170 above the cushion
+
+        nation.take_over(0, new);
+
+        // Worth 110: its money and its goods at cost
+        assert!((nation.treasury.balance - 110.0).abs() < 1e-9);
+        assert!((nation.citizens[0].bank_account.balance - 90.0).abs() < 1e-9);
+        let company = &nation.companies[new];
+        assert_eq!(company.owner, Some(2));
+        assert_eq!(company.ownerless_since, None);
+        assert!((company.bank_account.balance - 100.0).abs() < 1e-9);
+        assert_eq!(nation.citizens[0].employer, Some(new));
+    }
+
+    #[test]
+    fn the_bank_lends_the_company_what_its_buyer_lacks() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation); // worth 100
+        nation.add_citizen(40, Gender::Male); // id 2
+        nation.citizens[0].bank_account.balance = 70.0; // 40 above the cushion
+
+        nation.take_over(0, new);
+
+        // The buyer puts in 40, the company borrows 60 over five years: the State gets 100
+        assert!((nation.treasury.balance - 100.0).abs() < 1e-9);
+        assert!((nation.citizens[0].bank_account.balance - 30.0).abs() < 1e-9);
+        let company = &nation.companies[new];
+        assert!((company.bank_account.balance - 100.0).abs() < 1e-9);
+        assert!((company.debt - 60.0).abs() < 1e-9);
+        assert_eq!(company.loans[0].end_day, FOUNDING_LOAN_DAYS as f64);
+    }
+
+    #[test]
+    fn a_company_that_owes_more_than_it_is_worth_is_taken_over_for_nothing() {
+        let mut nation = nation_with_entrepreneur(80.0); // 50 borrowed
+        let new = bakery_without_owner(&mut nation);
+        nation.companies[new].bank_account.balance = 20.0; // worth 20 - 50
+        nation.add_citizen(40, Gender::Male); // id 2
+        nation.citizens[0].bank_account.balance = 200.0;
+
+        nation.take_over(0, new);
+
+        assert_eq!(nation.treasury.balance, 0.0);
+        assert!((nation.citizens[0].bank_account.balance - 200.0).abs() < 1e-9);
+        assert!((nation.companies[new].debt - 50.0).abs() < 1e-9); // its debts go with it
+    }
+
+    #[test]
+    fn a_law_makes_a_company_without_buyer_merge_into_the_public_company_of_its_trade() {
+        let mut nation = nation_with_entrepreneur(80.0); // 100 in the bank, 50 borrowed
+        let new = bakery_without_owner(&mut nation);
+        nation.add_citizen(40, Gender::Male); // id 2, its baker since day 0
+        nation.citizens[0].employer = Some(new);
+        nation.companies[new].inventory.add(FLOUR, 10.0);
+        nation.companies[new].work_cost = 5.0;
+        let money = nation.companies[0].bank_account.balance;
+
+        nation.day = TAKEOVER_DAYS;
+        assert_eq!(nation.settle_ownerless_companies(&merger_law()), 1);
+
+        // Its money, its debts, its goods and their cost, and its baker pass to bakery A
+        assert!(nation.companies[new].closed);
+        let public = &nation.companies[0];
+        assert!((public.bank_account.balance - (money + 100.0)).abs() < 1e-9);
+        assert!((public.debt - 50.0).abs() < 1e-9);
+        assert_eq!(public.loans.len(), 1);
+        assert_eq!(public.inventory.get(FLOUR), 10.0);
+        assert_eq!(public.work_cost, 5.0);
+        assert_eq!(nation.citizens[0].employer, Some(0));
+        assert_eq!(nation.citizens[0].hired_day, 0);
+        assert_eq!(nation.companies[new].bank_account.balance, 0.0);
+        assert_eq!(nation.companies[new].debt, 0.0);
+    }
+
+    #[test]
+    fn without_a_public_company_of_its_trade_a_company_without_buyer_closes() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation);
+        nation.companies[0].owner = Some(99); // bakery A is private too
+
+        nation.day = TAKEOVER_DAYS;
+        assert_eq!(nation.settle_ownerless_companies(&merger_law()), 0);
 
         assert!(nation.companies[new].closed);
         assert!((nation.treasury.balance - 100.0).abs() < 1e-9);

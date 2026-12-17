@@ -50,6 +50,7 @@ impl EntityKind {
                 "debt",
                 "workers",
                 "private",
+                "ownerless",
             ],
             EntityKind::State => &["treasury", "debt"],
         }
@@ -75,6 +76,9 @@ pub enum Relation {
     Employees,
     /// From a company: the citizen who owns it (nobody for a public company)
     Owner,
+    /// From a company: the public company of its trade that would take it in, the one
+    /// that sells the most, itself aside (none if no public company makes what it makes)
+    Public,
     /// From a citizen: the company they work for
     Employer,
     /// From a citizen: their children who are not adults yet
@@ -94,9 +98,10 @@ pub enum Relation {
 }
 
 impl Relation {
-    pub const ALL: [Relation; 10] = [
+    pub const ALL: [Relation; 11] = [
         Relation::Employees,
         Relation::Owner,
+        Relation::Public,
         Relation::Employer,
         Relation::Children,
         Relation::Parents,
@@ -112,6 +117,7 @@ impl Relation {
         match self {
             Relation::Employees => "employees",
             Relation::Owner => "owner",
+            Relation::Public => "public",
             Relation::Employer => "employer",
             Relation::Children => "children",
             Relation::Parents => "parents",
@@ -132,7 +138,7 @@ impl Relation {
     /// The kind of entity the relation starts from. None = any entity.
     pub fn starts_from(&self) -> Option<EntityKind> {
         match self {
-            Relation::Employees | Relation::Owner => Some(EntityKind::Company),
+            Relation::Employees | Relation::Owner | Relation::Public => Some(EntityKind::Company),
             Relation::Employer | Relation::Children | Relation::Parents | Relation::Partner => {
                 Some(EntityKind::Citizen)
             }
@@ -150,7 +156,7 @@ impl Relation {
             | Relation::Partner
             | Relation::Citizens
             | Relation::Adults => EntityKind::Citizen,
-            Relation::Employer | Relation::Companies => EntityKind::Company,
+            Relation::Employer | Relation::Companies | Relation::Public => EntityKind::Company,
             Relation::State => EntityKind::State,
         }
     }

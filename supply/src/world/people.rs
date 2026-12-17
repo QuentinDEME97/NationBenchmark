@@ -13,10 +13,21 @@ pub const PREGNANCY_DAYS: Day = 270;
 pub const BREASTFEEDING_DAYS: Day = 365; // no new pregnancy during this time (tunable)
 pub const COUPLE_CHANCE_PER_DAY: f64 = 1.0 / 730.0; // lower = later couples = fewer children (tunable)
 pub const MAX_AGE_GAP: u32 = 10; // max age difference inside a couple
-pub const FOOD_RESERVE_DAYS: f64 = 3.0; // a well-fed citizen survives 3 days without bread (tunable)
+pub const FOOD_RESERVE_DAYS: f64 = 3.0; // bread at hand: a fed citizen has 3 days before the body starts to starve (tunable)
 pub const BREAD_FOOD_DAYS: f64 = 1.2; // a bread feeds a bit more than a day: eating daily rebuilds the reserve
 pub const HUNGRY_BELOW: f64 = 2.0; // reserve under this (2 days missed): pays any price
-pub const FAMINE_BELOW: f64 = 2.0; // reserve under this (2 days missed): a woman cannot conceive
+
+// Starvation. Once the bread at hand is gone, the body lives on its own reserve: the days
+// of food missing add up, half rations included (a bread every other day misses 0.4 of a
+// day each day), and a bread a day gives back 0.2. The stages below come with them, for an
+// adult; a child or an old citizen, whose body holds less, gets there sooner (see
+// `body_reserve_days`). Rough guesses: hunger strikers died after 46 to 73 days.
+pub const BODY_RESERVE_DAYS: f64 = 30.0; // an adult dies after 30 days of food missing
+pub const THIN_AFTER: f64 = 3.0; // days of food missing: a woman no longer conceives
+pub const WEAK_AFTER: f64 = 7.0; // the risk of dying doubles
+pub const EXHAUSTED_AFTER: f64 = 14.0; // ten times the risk, and too weak to work
+pub const WEAK_DEATH_FACTOR: f64 = 2.0;
+pub const EXHAUSTED_DEATH_FACTOR: f64 = 10.0;
 
 // Heating settings
 pub const WOOD_PER_HOUSEHOLD: f64 = 15.0; // kg of firewood a household burns on a winter day (about 5 stères a winter)
@@ -54,6 +65,24 @@ pub const REASSURING_SAVINGS_BREADS: f64 = 30.0; // these savings fully reassure
 pub const GRIEF_PARTNER_OR_CHILD: f64 = 2.0; // grief at the death of a partner or a child
 pub const GRIEF_PARENT: f64 = 1.0; // grief at the death of a parent
 pub const GRIEF_KEPT_PER_DAY: f64 = 0.99; // grief fades by half in about 69 days
+
+/// How far hunger has gone (see the starvation settings). The stages come in this
+/// order: each one is worse than the one before.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub enum Hunger {
+    /// Bread at hand for two days or more
+    Fed,
+    /// The bread at hand runs low, or a few days of food are missing: pays any price
+    Hungry,
+    /// 3 days of food missing: a woman no longer conceives
+    Thin,
+    /// 7 days: the risk of dying doubles
+    Weak,
+    /// 14 days: ten times the risk, and too weak to work
+    Exhausted,
+    /// 30 days: the body's reserve is used up, and the citizen dies
+    Starved,
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Gender {
@@ -102,7 +131,8 @@ pub struct Citizen {
     pub pregnancy: Option<Pregnancy>,
     /// A mother cannot get pregnant again before this day (breastfeeding)
     pub fertile_from_day: Day,
-    /// Days the citizen can still live without eating. Dies at 0.
+    /// Days of bread at hand, 3 at most. Below 0, the days of food missing: the body
+    /// lives on its own reserve (see `Hunger`).
     pub food_reserve: f64,
     /// Index of the company the citizen works for
     pub employer: Option<usize>,
@@ -180,8 +210,12 @@ impl Citizen {
     }
 
     /// An adult without a job who looks for one: the job seekers a State can count.
+    /// A citizen exhausted by hunger cannot work, and does not look.
     pub fn is_seeking_work(&self, today: Day, bread_price: f64) -> bool {
-        self.is_adult(today) && self.employer.is_none() && self.looks_for_work(bread_price)
+        self.is_adult(today)
+            && self.employer.is_none()
+            && self.can_work(today)
+            && self.looks_for_work(bread_price)
     }
 
     /// What the citizen spends on beer at the inn today: a share of the savings above a
@@ -253,15 +287,20 @@ impl Citizen {
         self.is_hungry() || self.bank_account.balance < NEED_SAVINGS_BREADS * bread_price
     }
 
-    /// Chance of dying today of age or illness. A day without heating multiplies it:
-    /// babies and the old, already the most at risk, are the ones the cold kills most.
+    /// Chance of dying today of age or illness. A day without heating multiplies it, and
+    /// so does a body weakened by hunger: babies and the old, already the most at risk,
+    /// are the ones the cold and hunger kill most.
     pub fn death_chance_today(&self, today: Day) -> f64 {
-        let chance = daily_chance(yearly_death_chance(self.age(today)));
+        let mut chance = daily_chance(yearly_death_chance(self.age(today)));
         if self.cold {
-            (chance * COLD_DEATH_FACTOR).min(1.0)
-        } else {
-            chance
+            chance *= COLD_DEATH_FACTOR;
         }
+        match self.hunger(today) {
+            Hunger::Weak => chance *= WEAK_DEATH_FACTOR,
+            Hunger::Exhausted => chance *= EXHAUSTED_DEATH_FACTOR,
+            _ => {}
+        }
+        chance.min(1.0)
     }
 
     /// Age in full years.
@@ -277,6 +316,32 @@ impl Citizen {
         self.food_reserve < HUNGRY_BELOW
     }
 
+    /// How far hunger has gone today. Past the bread at hand, the stages come with the
+    /// days of food missing, counted as for an adult: the body of a child or of an old
+    /// citizen holds less, and gets there sooner.
+    pub fn hunger(&self, today: Day) -> Hunger {
+        let missing = (-self.food_reserve).max(0.0);
+        let as_adult = missing * BODY_RESERVE_DAYS / body_reserve_days(self.age(today));
+        if as_adult >= BODY_RESERVE_DAYS {
+            Hunger::Starved
+        } else if as_adult > EXHAUSTED_AFTER {
+            Hunger::Exhausted
+        } else if as_adult > WEAK_AFTER {
+            Hunger::Weak
+        } else if as_adult > THIN_AFTER {
+            Hunger::Thin
+        } else if self.is_hungry() {
+            Hunger::Hungry
+        } else {
+            Hunger::Fed
+        }
+    }
+
+    /// Exhausted by hunger, a citizen is too weak to work.
+    pub fn can_work(&self, today: Day) -> bool {
+        self.hunger(today) < Hunger::Exhausted
+    }
+
     /// Each day uses one day of food reserve. A bread gives a bit more than one day,
     /// so eating every day slowly rebuilds the reserve, and half rations slowly empty it.
     pub fn live_one_day(&mut self, fed: bool) {
@@ -285,6 +350,17 @@ impl Citizen {
         if fed {
             self.food_reserve = (self.food_reserve + BREAD_FOOD_DAYS).min(FOOD_RESERVE_DAYS);
         }
+    }
+}
+
+/// Days of food missing that the body survives, by age: 30 for an adult. A young child
+/// holds a third of that, an older child and an old citizen two thirds. Rough guesses.
+pub fn body_reserve_days(age: u32) -> f64 {
+    match age {
+        0..=4 => BODY_RESERVE_DAYS / 3.0,
+        5..=14 => BODY_RESERVE_DAYS * 2.0 / 3.0,
+        15..=59 => BODY_RESERVE_DAYS,
+        _ => BODY_RESERVE_DAYS * 2.0 / 3.0,
     }
 }
 
@@ -426,6 +502,72 @@ mod tests {
         let expected = FOOD_RESERVE_DAYS - 4.0 + 2.0 * BREAD_FOOD_DAYS;
         assert!((citizen.food_reserve - expected).abs() < 1e-9);
         assert!(citizen.is_hungry());
+    }
+
+    /// An adult aged 30 who has gone without bread for so many days.
+    fn adult_without_bread(days: u32) -> Citizen {
+        let mut citizen = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
+        for _ in 0..days {
+            citizen.live_one_day(false);
+        }
+        citizen
+    }
+
+    #[test]
+    fn an_adult_without_bread_goes_through_the_stages_of_hunger_and_dies_after_a_month() {
+        // 3 days of bread at hand, then the body's reserve of 30 days
+        let stage = |days| adult_without_bread(days).hunger(0);
+        assert_eq!(stage(0), Hunger::Fed);
+        assert_eq!(stage(2), Hunger::Hungry); // 1 day of bread left: pays any price
+        assert_eq!(stage(3 + 3), Hunger::Hungry); // 3 days of food missing
+        assert_eq!(stage(3 + 4), Hunger::Thin);
+        assert_eq!(stage(3 + 8), Hunger::Weak);
+        assert_eq!(stage(3 + 15), Hunger::Exhausted);
+        assert_eq!(stage(3 + 29), Hunger::Exhausted);
+        assert_eq!(stage(3 + 30), Hunger::Starved);
+    }
+
+    #[test]
+    fn a_bread_a_day_slowly_makes_up_for_the_days_of_food_missing() {
+        let mut citizen = adult_without_bread(3 + 8); // weak
+        for _ in 0..6 {
+            citizen.live_one_day(true); // 0.2 of a day back each day
+        }
+        assert!((citizen.food_reserve + 6.8).abs() < 1e-9);
+        assert_eq!(citizen.hunger(0), Hunger::Thin);
+    }
+
+    #[test]
+    fn a_child_or_an_old_citizen_starves_sooner_than_an_adult() {
+        assert_eq!(body_reserve_days(2), 10.0);
+        assert_eq!(body_reserve_days(10), 20.0);
+        assert_eq!(body_reserve_days(30), 30.0);
+        assert_eq!(body_reserve_days(70), 20.0);
+
+        // 10 days of food missing: a toddler dies, an old citizen is exhausted, an adult
+        // only weak
+        let missing_ten_days = |age: Day| {
+            let mut citizen = Citizen::new(1, -age * DAYS_PER_YEAR, Gender::Male);
+            citizen.food_reserve = -10.0;
+            citizen.hunger(0)
+        };
+        assert_eq!(missing_ten_days(2), Hunger::Starved);
+        assert_eq!(missing_ten_days(70), Hunger::Exhausted);
+        assert_eq!(missing_ten_days(30), Hunger::Weak);
+    }
+
+    #[test]
+    fn a_body_weakened_by_hunger_runs_a_higher_risk_of_dying_and_cannot_work() {
+        let fed = adult_without_bread(0);
+        let weak = adult_without_bread(3 + 8);
+        let exhausted = adult_without_bread(3 + 15);
+        let risk = fed.death_chance_today(0);
+
+        assert!((weak.death_chance_today(0) - risk * WEAK_DEATH_FACTOR).abs() < 1e-12);
+        assert!((exhausted.death_chance_today(0) - risk * EXHAUSTED_DEATH_FACTOR).abs() < 1e-12);
+        assert!(weak.can_work(0));
+        assert!(!exhausted.can_work(0));
+        assert!(!exhausted.is_seeking_work(0, 1.0));
     }
 
     #[test]

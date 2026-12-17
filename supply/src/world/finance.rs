@@ -119,14 +119,16 @@ impl Nation {
 
     /// Lends a new private company what its founder lacks, whatever its sales: it has
     /// none yet. Paid back over five years from `first_due` (after its first harvest
-    /// for a farm). See enterprise.rs.
-    pub fn lend_to_found(&mut self, company: usize, amount: f64, first_due: Day) {
+    /// for a farm). A company taken over borrows the same way what its buyer lacks.
+    /// See enterprise.rs. Returns the amount lent: nothing without a bank.
+    pub fn lend_to_found(&mut self, company: usize, amount: f64, first_due: Day) -> f64 {
         if self.bank().is_none() || amount <= 0.0 {
-            return; // no bank, no loan
+            return 0.0; // no bank, no loan
         }
         self.create_money(amount);
         self.give_loan(company, amount, first_due, FOUNDING_LOAN_DAYS);
         self.companies[company].bank_account.balance += amount;
+        amount
     }
 
     /// Records a loan of the bank to a company, paid back in `days` instalments from

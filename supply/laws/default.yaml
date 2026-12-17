@@ -2,8 +2,8 @@
 #
 # Chaque loi a un nom et une ou plusieurs règles. Une règle dit qui (entity, et makes
 # pour ne viser que les entreprises qui fabriquent certains produits), fait quoi (pays,
-# pays_at_least, cannot ou adds_to_price), envers qui (to ou who), et à quelle condition
-# (if). Les lois s'appliquent chaque jour, dans l'ordre de ce fichier.
+# pays_at_least, cannot, adds_to_price ou merges_into), envers qui (to ou who), et à
+# quelle condition (if). Les lois s'appliquent chaque jour, dans l'ordre de ce fichier.
 # Le langage est décrit dans la documentation « Rust Supply — le langage des lois ».
 
 # Les entreprises publiques appartiennent à tous : chaque jour, elles reversent 10 % de
@@ -16,6 +16,16 @@
       pays: self.spare_money * 0.1 / nation.population
       to: citizens
       if: not self.private
+
+# Une entreprise privée qui perd son propriétaire (il l'a quittée faute d'être payé,
+# ou il est mort sans héritier) attend un repreneur pendant 30 jours. Sans repreneur,
+# cette loi la fait absorber par l'entreprise publique de son métier ; sans cette loi,
+# elle ferme pour de bon.
+- law: fusion
+  description: Une entreprise privée restée sans repreneur rejoint l'entreprise publique de son métier, avec son stock, son argent, ses dettes et ses salariés.
+  rules:
+    - entity: Company
+      merges_into: public
 
 - law: salaire minimum
   description: Un jour de travail vaut au moins deux pains.

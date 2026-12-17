@@ -46,6 +46,9 @@ pub enum Verb {
     /// `adds_to_price: <amount>`: a tax the buyer pays on top of the price, at each
     /// sale to a citizen (a VAT)
     AddsToPrice(Expr),
+    /// `merges_into: public`: a company that waited in vain for a buyer merges into
+    /// the company the relation leads to, instead of closing. The world asks when.
+    MergesInto,
 }
 
 impl Law {
@@ -228,6 +231,26 @@ impl Legislation {
             }
         }
         taxes
+    }
+
+    /// What a company that waited in vain for a buyer merges into, if a law says so
+    /// (`merges_into`); None: it closes. The world asks it at the end of the wait.
+    pub fn merges(&self, world: &dyn World, company: EntityRef) -> Option<EntityRef> {
+        let year = year_of(world.day());
+        for law in self.laws.iter().filter(|law| law.in_force(year)) {
+            for rule in &law.rules {
+                if !matches!(rule.verb, Verb::MergesInto) || !rule.selects(world, company) {
+                    continue;
+                }
+                let into = world.related(company, rule.targets).first().copied();
+                if let Some(into) = into {
+                    if rule.applies(world, company, into) {
+                        return Some(into);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// May `actor` do `action` to `target`? The world asks it before acting.

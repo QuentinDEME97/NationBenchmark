@@ -90,12 +90,14 @@ fn main() {
         "\nYear | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Evenings | Firms | Treasury |  Money |   Debt |  Loans"
     );
     let mut year = Report::default();
+    let mut run = Report::default();
 
     for day in 0..YEARS * DAYS_PER_YEAR {
         nation.day = day;
         let mut today = Report::default();
         nation.run_day(&legislation, &mut rng, &mut today);
         year.add(&today);
+        run.add(&today);
 
         if let Some(log) = &mut log {
             if let Err(error) = log.record(&nation, &today) {
@@ -153,9 +155,10 @@ fn main() {
             company.debt
         );
     }
-    let founded = nation.companies.iter().filter(|c| c.is_private()).count();
-    let closed = nation.companies.iter().filter(|c| c.closed).count();
-    println!("Founded by citizens: {founded} companies, {closed} of them closed for good");
+    println!(
+        "Founded by citizens: {} companies, {} closed for good. Owners who left theirs: {}; companies taken over: {}, merged into a public company: {}",
+        run.founded, run.closed, run.abandoned, run.taken_over, run.merged
+    );
 
     let population = nation.citizens.len();
     if population > 0 {

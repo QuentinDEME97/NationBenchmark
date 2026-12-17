@@ -39,6 +39,7 @@ struct RuleText {
     pays_at_least: Option<String>,
     cannot: Option<String>,
     adds_to_price: Option<String>,
+    merges_into: Option<String>,
     to: Option<String>,
     who: Option<String>,
     #[serde(rename = "if")]
@@ -120,6 +121,7 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         ("pays_at_least", &text.pays_at_least),
         ("cannot", &text.cannot),
         ("adds_to_price", &text.adds_to_price),
+        ("merges_into", &text.merges_into),
     ];
     let verbs: Vec<&str> = written
         .iter()
@@ -127,7 +129,9 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         .map(|(name, _)| *name)
         .collect();
     if verbs.is_empty() {
-        return Err("no verb: write pays, pays_at_least, cannot or adds_to_price".to_string());
+        return Err(
+            "no verb: write pays, pays_at_least, cannot, adds_to_price or merges_into".to_string(),
+        );
     }
     if verbs.len() > 1 {
         return Err(format!(
@@ -137,21 +141,29 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
     }
     let verb_name = verbs[0];
 
-    // Who the rule is about: `to:` for a payment, `who:` for an action
-    let (targets_key, targets_text, wrong_key) = if verb_name == "cannot" {
-        ("who", &text.who, &text.to)
+    // Who the rule is about: `to:` for a payment, `who:` for an action, and for a merger
+    // the company it merges into, which the verb names itself
+    let targets_text = if verb_name == "merges_into" {
+        if text.to.is_some() || text.who.is_some() {
+            return Err("`merges_into` names what it merges into: no `to:` or `who:`".to_string());
+        }
+        text.merges_into.as_ref().unwrap()
     } else {
-        ("to", &text.to, &text.who)
+        let (targets_key, targets_text, wrong_key) = if verb_name == "cannot" {
+            ("who", &text.who, &text.to)
+        } else {
+            ("to", &text.to, &text.who)
+        };
+        if wrong_key.is_some() {
+            let other_key = if targets_key == "to" { "who" } else { "to" };
+            return Err(format!(
+                "`{verb_name}` uses `{targets_key}:`, not `{other_key}:`"
+            ));
+        }
+        targets_text.as_ref().ok_or_else(|| {
+            format!("`{verb_name}` needs `{targets_key}:` (who the rule is about)")
+        })?
     };
-    if wrong_key.is_some() {
-        let other_key = if targets_key == "to" { "who" } else { "to" };
-        return Err(format!(
-            "`{verb_name}` uses `{targets_key}:`, not `{other_key}:`"
-        ));
-    }
-    let targets_text = targets_text
-        .as_ref()
-        .ok_or_else(|| format!("`{verb_name}` needs `{targets_key}:` (who the rule is about)"))?;
     let targets = Relation::from_name(targets_text).ok_or_else(|| {
         let known: Vec<&str> = Relation::ALL
             .iter()
@@ -205,6 +217,15 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
                 entity,
                 targets,
             )?)
+        }
+        "merges_into" => {
+            if targets != Relation::Public {
+                return Err(
+                    "`merges_into` only knows `public`: the public company of the same trade"
+                        .to_string(),
+                );
+            }
+            Verb::MergesInto
         }
         _ => {
             let action_name = text.cannot.as_ref().unwrap();
@@ -406,6 +427,25 @@ mod tests {
     }
 
     #[test]
+    fn a_merger_rule_is_read() {
+        let laws = read_laws(
+            "- law: fusion
+  rules:
+    - entity: Company
+      makes: [bread, flour]
+      merges_into: public
+      if: target.money > 0",
+        )
+        .unwrap();
+        let rule = &laws[0].rules[0];
+
+        assert!(matches!(rule.verb, Verb::MergesInto));
+        assert_eq!(rule.targets, Relation::Public);
+        assert_eq!(rule.makes, vec!["bread", "flour"]);
+        assert!(rule.condition.is_some());
+    }
+
+    #[test]
     fn a_vat_rule_is_read() {
         let laws = read_laws(
             "- law: TVA
@@ -443,7 +483,7 @@ mod tests {
                   rules:
                     - entity: Company
                       to: employees",
-                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot or adds_to_price",
+                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot, adds_to_price or merges_into",
             ),
             (
                 "
@@ -470,8 +510,8 @@ mod tests {
                     - entity: Company
                       pays: 1
                       to: employes",
-                "law \"L\", rule 1: unknown relation `employes` (known: employees, owner, employer, \
-                 children, parents, partner, citizens, adults, companies, State)",
+                "law \"L\", rule 1: unknown relation `employes` (known: employees, owner, public, \
+                 employer, children, parents, partner, citizens, adults, companies, State)",
             ),
             (
                 "
@@ -481,6 +521,31 @@ mod tests {
                       pays: 1
                       to: employees",
                 "law \"L\", rule 1: a Citizen has no `employees`: only a Company has",
+            ),
+            (
+                "
+                - law: L
+                  rules:
+                    - entity: Company
+                      merges_into: owner",
+                "law \"L\", rule 1: `merges_into` only knows `public`: the public company of the same trade",
+            ),
+            (
+                "
+                - law: L
+                  rules:
+                    - entity: Company
+                      merges_into: public
+                      to: State",
+                "law \"L\", rule 1: `merges_into` names what it merges into: no `to:` or `who:`",
+            ),
+            (
+                "
+                - law: L
+                  rules:
+                    - entity: Citizen
+                      merges_into: public",
+                "law \"L\", rule 1: a Citizen has no `public`: only a Company has",
             ),
             (
                 "

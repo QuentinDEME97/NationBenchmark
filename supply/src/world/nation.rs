@@ -11,9 +11,9 @@ use super::economy::{
 use super::finance::Rates;
 use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
-    BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, FAMINE_BELOW, GRIEF_PARENT,
-    GRIEF_PARTNER_OR_CHILD, Gender, MAX_BEER_PER_EVENING, MIN_BEER_PER_EVENING, PREGNANCY_DAYS,
-    Pregnancy, WOOD_PER_HOUSEHOLD, can_form_couple, daily_conception_chance,
+    BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, GRIEF_PARENT, GRIEF_PARTNER_OR_CHILD,
+    Gender, Hunger, MAX_BEER_PER_EVENING, MIN_BEER_PER_EVENING, PREGNANCY_DAYS, Pregnancy,
+    WOOD_PER_HOUSEHOLD, can_form_couple, daily_conception_chance,
 };
 use crate::calendar::{DAYS_PER_YEAR, Day, is_winter};
 use crate::law::{Action, EntityRef, Legislation};
@@ -57,6 +57,7 @@ pub struct Nation {
 pub struct Report {
     pub births: u32,
     pub deaths: u32,
+    /// Deaths from hunger: starved to death, or weakened by hunger when they died
     pub starved: u32,
     /// Deaths of citizens who were cold that day
     pub cold: u32,
@@ -66,6 +67,11 @@ pub struct Report {
     /// Companies founded by citizens, and private companies closed for good
     pub founded: u32,
     pub closed: u32,
+    /// Owners who left a company that could not pay them; companies taken over by an
+    /// entrepreneur, and merged into a public company (see enterprise.rs)
+    pub abandoned: u32,
+    pub taken_over: u32,
+    pub merged: u32,
     /// Money moved by each law, in the order of the law file
     pub law_payments: Vec<f64>,
 }
@@ -81,6 +87,9 @@ impl Report {
         self.evenings += other.evenings;
         self.founded += other.founded;
         self.closed += other.closed;
+        self.abandoned += other.abandoned;
+        self.taken_over += other.taken_over;
+        self.merged += other.merged;
         self.add_law_payments(&other.law_payments);
     }
 
@@ -312,7 +321,7 @@ impl Nation {
         // Evening: what the companies owe (wages, then interest), their prices and
         // plans for tomorrow, then what they pay back on their debts (see finance.rs),
         // and the owners' share of the private companies' profits (see enterprise.rs)
-        self.pay_wages(legislation);
+        report.abandoned += self.pay_wages(legislation);
         self.pay_interest();
         self.close_day();
         self.repay_debts();
@@ -333,11 +342,15 @@ impl Nation {
         report.starved += starved;
         report.cold += cold;
 
-        // Entrepreneurs found companies (see enterprise.rs)
-        self.found_companies(rng);
+        // Entrepreneurs found companies or take over those without owner, and those
+        // that waited in vain merge or close (see enterprise.rs)
+        report.taken_over += self.found_companies(rng);
+        let merged = self.settle_ownerless_companies(legislation);
+        report.merged += merged;
         let founded = self.companies.len() - companies_at_dawn;
         report.founded += founded as u32;
-        report.closed += (open_at_dawn + founded - self.open_companies()) as u32;
+        let gone = open_at_dawn + founded - self.open_companies();
+        report.closed += gone as u32 - merged;
 
         // How the day went (an indicator: it changes no behaviour yet)
         self.update_happiness();
@@ -352,6 +365,14 @@ impl Nation {
     fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) {
         let today = self.day;
         let bread_price = self.bread_price();
+
+        // Exhausted by hunger, a worker is too weak to work and leaves their job. An
+        // owner who stops working in their company still owns it.
+        for citizen in &mut self.citizens {
+            if !citizen.can_work(today) {
+                citizen.employer = None;
+            }
+        }
 
         // Nobody works for less than the price of a bread (a behaviour, not a law; most
         // ask for more, see `lowest_wage_accepted`), and a company offers at least the
@@ -795,23 +816,30 @@ impl Nation {
     }
 
     /// Each worker gets their daily wage, and at least what the law requires. An owner
-    /// who works in their own company gets no wage.
+    /// who works in their own company pays themselves its wage too; the law's floor is
+    /// for the employees.
     /// A company short of money borrows what it lacks, as far as the bank lends. If it
-    /// still cannot pay, the worker quits.
-    fn pay_wages(&mut self, legislation: &Legislation) {
+    /// still cannot pay, the worker quits. The owner works on unpaid while their savings
+    /// last; in need, they leave the company to look for a job (see enterprise.rs).
+    /// Returns the number of owners who left their company.
+    fn pay_wages(&mut self, legislation: &Legislation) -> u32 {
         for citizen in &mut self.citizens {
             citizen.wage_today = 0.0;
         }
+        let bread_price = self.bread_price();
+        let mut abandoned = 0;
 
         for i in 0..self.citizens.len() {
             if let Some(c) = self.citizens[i].employer {
-                if self.companies[c].owner == Some(self.citizens[i].id) {
-                    continue; // the owner lives on the company's profits, not on a wage
-                }
-                let worker = EntityRef::Citizen(self.citizens[i].id);
-                let legal_minimum =
-                    legislation.minimum_payment(self, EntityRef::Company(c), worker);
-                let wage = self.companies[c].wage.max(legal_minimum);
+                let is_owner = self.companies[c].owner == Some(self.citizens[i].id);
+                let wage = if is_owner {
+                    self.companies[c].wage
+                } else {
+                    let worker = EntityRef::Citizen(self.citizens[i].id);
+                    let legal_minimum =
+                        legislation.minimum_payment(self, EntityRef::Company(c), worker);
+                    self.companies[c].wage.max(legal_minimum)
+                };
 
                 let lacking = wage - self.companies[c].bank_account.balance;
                 if lacking > 0.0 {
@@ -824,11 +852,15 @@ impl Nation {
                     self.companies[c].bank_account.balance -= paid;
                     self.citizens[i].bank_account.balance += paid;
                     self.citizens[i].wage_today = paid;
-                } else {
+                } else if !is_owner {
                     self.citizens[i].employer = None; // not paid: quits
+                } else if self.citizens[i].is_in_need(bread_price) {
+                    self.leave_company(i, c);
+                    abandoned += 1;
                 }
             }
         }
+        abandoned
     }
 
     /// Pregnancies that reach their term give a baby. Returns the number of births.
@@ -859,10 +891,11 @@ impl Nation {
         let mut conceptions = Vec::new(); // (the mother's position, the father's id)
 
         for (index, woman) in self.citizens.iter().enumerate() {
+            // A woman thinned by hunger no longer conceives
             let available = woman.gender == Gender::Female
                 && woman.pregnancy.is_none()
                 && today >= woman.fertile_from_day
-                && woman.food_reserve >= FAMINE_BELOW;
+                && woman.hunger(today) < Hunger::Thin;
 
             if let Some(father_id) = woman.partner_id {
                 if available && rng.random_bool(daily_conception_chance(woman.age(today))) {
@@ -917,7 +950,8 @@ impl Nation {
         count
     }
 
-    /// Deaths from age, illness, hunger and cold.
+    /// Deaths from age, illness, hunger and cold. A body weakened by hunger dies more
+    /// easily, and one whose reserve is used up dies.
     /// Returns (all deaths, deaths from hunger, deaths of citizens who were cold).
     fn deaths(&mut self, rng: &mut StdRng) -> (u32, u32, u32) {
         let today = self.day;
@@ -926,11 +960,15 @@ impl Nation {
         let mut cold = 0;
 
         for citizen in &self.citizens {
-            if citizen.food_reserve <= 0.0 {
+            let hunger = citizen.hunger(today);
+            if hunger == Hunger::Starved {
                 dead_ids.push(citizen.id);
                 starved += 1;
             } else if rng.random_bool(citizen.death_chance_today(today)) {
                 dead_ids.push(citizen.id);
+                if hunger >= Hunger::Weak {
+                    starved += 1; // hunger weakened them
+                }
                 if citizen.cold {
                     cold += 1;
                 }
@@ -1547,7 +1585,7 @@ mod tests {
     }
 
     #[test]
-    fn an_owner_works_in_their_company_without_a_wage_and_is_never_let_go() {
+    fn an_owner_pays_themselves_the_company_wage_and_is_never_let_go() {
         let minimum_wage = laws(
             "
             - law: salaire minimum
@@ -1563,7 +1601,7 @@ mod tests {
         nation.citizens[1].employer = Some(0);
 
         nation.pay_wages(&minimum_wage);
-        assert_eq!(nation.citizens[0].wage_today, 0.0); // the owner lives on the profits
+        assert_eq!(nation.citizens[0].wage_today, 1.0); // the wage it offers: the floor is for employees
         assert_eq!(nation.citizens[1].wage_today, 5.0);
 
         // Without flour the bakery needs one person: the employee goes, even though the
@@ -1571,6 +1609,43 @@ mod tests {
         nation.day = 10;
         nation.citizens[0].hired_day = 5;
         nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, Some(0));
+        assert_eq!(nation.citizens[1].employer, None);
+    }
+
+    #[test]
+    fn an_owner_the_company_cannot_pay_works_on_then_leaves_it_once_in_need() {
+        let mut nation = nation_with_couple(); // no bank: no loan; bread at 1.0
+        nation.companies[0].owner = Some(1);
+        nation.citizens[0].employer = Some(0);
+        nation.companies[0].bank_account.balance = 0.5; // less than a wage
+
+        // 100 put aside: she works on, unpaid
+        assert_eq!(nation.pay_wages(&Legislation::none()), 0);
+        assert_eq!(nation.citizens[0].wage_today, 0.0);
+        assert_eq!(nation.citizens[0].employer, Some(0));
+        assert_eq!(nation.companies[0].owner, Some(1));
+
+        // Under 10 breads put aside: she leaves to look for a job, and the company waits
+        // for a buyer
+        nation.day = 3;
+        nation.citizens[0].bank_account.balance = 9.0;
+        assert_eq!(nation.pay_wages(&Legislation::none()), 1);
+        assert_eq!(nation.citizens[0].employer, None);
+        assert_eq!(nation.companies[0].owner, None);
+        assert_eq!(nation.companies[0].ownerless_since, Some(3));
+        assert!(nation.companies[0].is_private());
+    }
+
+    #[test]
+    fn a_worker_exhausted_by_hunger_leaves_their_job_and_looks_for_none() {
+        let mut nation = nation_with_couple();
+        nation.citizens[0].employer = Some(0);
+        nation.citizens[1].employer = Some(0);
+        nation.citizens[1].food_reserve = -20.0; // 20 days of food missing: exhausted
+
+        nation.labor_market(&Legislation::none(), &mut rng());
+
         assert_eq!(nation.citizens[0].employer, Some(0));
         assert_eq!(nation.citizens[1].employer, None);
     }
@@ -1663,10 +1738,10 @@ mod tests {
     }
 
     #[test]
-    fn single_or_starving_women_do_not_conceive() {
+    fn single_or_thin_women_do_not_conceive() {
         let mut rng = rng();
         let mut nation = nation_with_couple();
-        nation.citizens[0].food_reserve = FAMINE_BELOW - 1.0;
+        nation.citizens[0].food_reserve = -4.0; // 4 days of food missing: thin
         nation.add_citizen(25, Gender::Female); // single
 
         for day in 0..2000 {
@@ -1676,9 +1751,10 @@ mod tests {
     }
 
     #[test]
-    fn woman_in_a_couple_ends_up_pregnant() {
+    fn woman_in_a_couple_ends_up_pregnant_even_when_hungry() {
         let mut rng = rng();
         let mut nation = nation_with_couple();
+        nation.citizens[0].food_reserve = -3.0; // hungry, 3 days of food missing: not thin yet
 
         for day in 0..2000 {
             nation.day = day;
@@ -1802,15 +1878,17 @@ mod tests {
     }
 
     #[test]
-    fn starving_citizen_dies() {
+    fn a_citizen_dies_when_their_body_has_used_up_its_reserve() {
         let mut nation = nation_with_couple();
-        nation.citizens[1].food_reserve = 0.0;
+        nation.citizens[0].food_reserve = -20.0; // exhausted, still alive
+        nation.citizens[1].food_reserve = -30.0; // a month of food missing
 
         let (deaths, starved, _) = nation.deaths(&mut rng());
 
-        assert!(deaths >= 1);
+        assert_eq!(deaths, 1);
         assert_eq!(starved, 1);
-        assert!(nation.citizens.iter().all(|c| c.id != 2));
+        assert_eq!(nation.citizens.len(), 1);
+        assert_eq!(nation.citizens[0].id, 1);
     }
 
     #[test]
