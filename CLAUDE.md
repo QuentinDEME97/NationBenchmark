@@ -73,7 +73,7 @@ Une journée (`run_day`) suit cet ordre :
 
 ## Vérifier un changement
 
-- `cargo fmt`, `cargo clippy --all-targets` sans avertissement, `cargo test` (227 tests : 219 pour la simulation, 8 pour le rapport ; 1 ignoré).
+- `cargo fmt`, `cargo clippy --all-targets` sans avertissement, `cargo test` (228 tests : 219 pour la simulation, 9 pour le rapport ; 1 ignoré).
 - Les tests chargent les fichiers livrés (`laws/*.yaml`, `logs/*.yaml`) : les garder valides.
 - Un refactor ne doit pas changer l'histoire. Comparer la sortie de `cargo run --release -- laws/default.yaml 42` avant et après : elle doit être identique.
 - Juger une expérience sur plusieurs graines (1 à 10, médianes) : une seule graine peut tromper. La population médiane trompe même sur dix graines : le même monde donne 159 ou 129 habitants selon les tirages. Le prix du pain se fixe sur un palier (0,55, 0,95 ou 1,35 : le prix maximal des radins à Dépense −0,6, −0,4 ou −0,2), et la population suit ce palier. Comparer plutôt des parts, comme le taux d'emploi des adultes.

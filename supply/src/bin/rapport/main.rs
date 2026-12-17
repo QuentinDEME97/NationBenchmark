@@ -374,18 +374,24 @@ fn time_grid(runs: &[Run]) -> Vec<f64> {
     grid
 }
 
-/// The values of one column of a run at each time of the grid (None where the run has
-/// no row at that time, or no such column).
+/// The values of one column of a run at each time of the grid: the value of its last row
+/// at or before that time. None before its first row and after its last one: a nation
+/// that died out mid-year writes its last row on that day, and the others keep their
+/// values of the year then, so that the median does not fall to its zero.
 fn values_on_grid(run: &Run, column: &str, grid: &[f64]) -> Vec<Option<f64>> {
     let Some(column) = run.column(column) else {
         return vec![None; grid.len()];
     };
     let times = run.times();
+    let last = times.last().copied().unwrap_or(f64::NEG_INFINITY);
     grid.iter()
         .map(|&time| {
+            if time > last + 1e-6 {
+                return None;
+            }
             times
                 .iter()
-                .position(|&t| (t - time).abs() < 1e-6)
+                .rposition(|&t| t <= time + 1e-6)
                 .and_then(|row| run.rows[row][column])
         })
         .collect()
@@ -631,6 +637,27 @@ mod tests {
         assert!(!runs[0].died_out());
         assert_eq!(median(vec![70.0, 0.0, 90.0]), Some(70.0));
         assert_eq!(median(vec![80.0, 100.0]), Some(90.0));
+    }
+
+    #[test]
+    fn a_nation_that_dies_in_the_middle_of_a_year_does_not_drag_the_median_to_zero() {
+        let runs = vec![
+            run("a", "1", &[[365.0, 60.0], [730.0, 70.0]]),
+            run("a", "2", &[[365.0, 60.0], [584.0, 0.0]]), // dies on day 584
+            run("a", "3", &[[365.0, 62.0], [730.0, 90.0]]),
+        ];
+        let grid = time_grid(&runs);
+        assert_eq!(grid, vec![1.0, 1.6, 2.0]);
+
+        // Until its next row, a run keeps its last value; after its last row, it has none
+        let lines: Vec<Vec<Option<f64>>> = runs
+            .iter()
+            .map(|run| values_on_grid(run, "nation.population", &grid))
+            .collect();
+        assert_eq!(lines[0], vec![Some(60.0), Some(60.0), Some(70.0)]);
+        assert_eq!(lines[1], vec![Some(60.0), Some(0.0), None]);
+        let at_death: Vec<f64> = lines.iter().filter_map(|line| line[1]).collect();
+        assert_eq!(median(at_death), Some(60.0));
     }
 
     #[test]
