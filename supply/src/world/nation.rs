@@ -787,7 +787,8 @@ impl Nation {
                 company.stock_cost = 0.0; // thrown away: what it cost is lost
             }
             let unit_cost = company.recipe().unit_cost(&prices, company.wage);
-            let paid_today = wages[c] + company.debt * daily_rate + company.instalments(today);
+            // A loan paid back is no cost: the money borrowed was counted when it was spent
+            let paid_today = wages[c] + company.debt * daily_rate;
             company.count_costs(paid_today);
             company.adjust_market(today, left, unit_cost);
         }
@@ -1065,7 +1066,7 @@ mod tests {
     use crate::world::economy::{
         COMPANY_START_MONEY, FLOUR, Factory, LOGS, Recipe, START_WAGE, WATER, WHEAT,
     };
-    use crate::world::finance::Rates;
+    use crate::world::finance::{Loan, Rates};
     use crate::world::start::create_nation;
 
     fn rng() -> StdRng {
@@ -1648,6 +1649,29 @@ mod tests {
 
         assert_eq!(nation.citizens[0].employer, Some(0));
         assert_eq!(nation.citizens[1].employer, None);
+    }
+
+    #[test]
+    fn a_loan_paid_back_is_no_cost_only_its_interest_is() {
+        let mut nation = nation_with_couple(); // nobody works at the bakery
+        nation.rates = Rates {
+            central_bank: 0.02,
+            bank: 0.05,
+        };
+        let bakery = &mut nation.companies[0];
+        bakery.debt = 365.0; // an instalment of 1 a day
+        bakery.loans = vec![Loan {
+            left: 365.0,
+            start_day: 0,
+            first_due: 0,
+            end_day: 364.0,
+        }];
+        assert!((bakery.instalments(0) - 1.0).abs() < 1e-9);
+
+        nation.close_day();
+
+        // A day of interest at 5 % a year on 365: 0.05
+        assert!((nation.companies[0].work_cost - 0.05).abs() < 1e-9);
     }
 
     // ---------- Evenings at the inn ----------

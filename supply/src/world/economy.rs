@@ -388,8 +388,8 @@ pub struct Company {
     /// What its sales bring in each day, over about a month (see `watch_days`): the bank
     /// lends on it
     pub revenue_ema: f64,
-    /// What it paid for work not yet turned into goods: wages, interest, instalments and
-    /// inputs, and for a farm the seed it sowed. It goes into the goods when they are made.
+    /// What it paid for work not yet turned into goods: wages, interest and inputs, and
+    /// for a farm the seed it sowed. It goes into the goods when they are made.
     pub work_cost: f64,
     /// What its goods in stock cost to make: each unit keeps the cost of when it was made
     /// (a weighted average cost)
@@ -699,9 +699,10 @@ impl Company {
         }
     }
 
-    /// Evening, before `adjust_market`: what the company paid out today (wages, interest
-    /// and instalments) goes into the work in progress, and today's sales join its
-    /// smoothed revenue.
+    /// Evening, before `adjust_market`: what the company paid out today (wages and
+    /// interest) goes into the work in progress, and today's sales join its smoothed
+    /// revenue. What it pays back of its loans is no cost: the money borrowed was counted
+    /// when it was spent.
     pub fn count_costs(&mut self, paid_today: f64) {
         self.work_cost += paid_today;
         let days = self.watch_days();
