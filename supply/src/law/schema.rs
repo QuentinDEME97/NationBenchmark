@@ -37,11 +37,20 @@ impl EntityKind {
                 "savings",
                 "wage",
                 "employed",
+                "seeking",
                 "days_employed",
                 "hungry",
                 "cold",
             ],
-            EntityKind::Company => &["money", "spare_money", "price", "wage", "debt"],
+            EntityKind::Company => &[
+                "money",
+                "spare_money",
+                "price",
+                "wage",
+                "debt",
+                "workers",
+                "private",
+            ],
             EntityKind::State => &["treasury", "debt"],
         }
     }
@@ -62,8 +71,10 @@ impl EntityKind {
 /// Links between entities, used in `to:` and `who:`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Relation {
-    /// From a company: the citizens who work for it
+    /// From a company: the citizens it pays to work for it (not its owner)
     Employees,
+    /// From a company: the citizen who owns it (nobody for a public company)
+    Owner,
     /// From a citizen: the company they work for
     Employer,
     /// From a citizen: their children who are not adults yet
@@ -76,15 +87,16 @@ pub enum Relation {
     Citizens,
     /// From anyone: every adult citizen
     Adults,
-    /// From anyone: every company
+    /// From anyone: every company still open
     Companies,
     /// From anyone: the State
     State,
 }
 
 impl Relation {
-    pub const ALL: [Relation; 9] = [
+    pub const ALL: [Relation; 10] = [
         Relation::Employees,
+        Relation::Owner,
         Relation::Employer,
         Relation::Children,
         Relation::Parents,
@@ -99,6 +111,7 @@ impl Relation {
     pub fn name(&self) -> &'static str {
         match self {
             Relation::Employees => "employees",
+            Relation::Owner => "owner",
             Relation::Employer => "employer",
             Relation::Children => "children",
             Relation::Parents => "parents",
@@ -119,7 +132,7 @@ impl Relation {
     /// The kind of entity the relation starts from. None = any entity.
     pub fn starts_from(&self) -> Option<EntityKind> {
         match self {
-            Relation::Employees => Some(EntityKind::Company),
+            Relation::Employees | Relation::Owner => Some(EntityKind::Company),
             Relation::Employer | Relation::Children | Relation::Parents | Relation::Partner => {
                 Some(EntityKind::Citizen)
             }
@@ -131,6 +144,7 @@ impl Relation {
     pub fn target_kind(&self) -> EntityKind {
         match self {
             Relation::Employees
+            | Relation::Owner
             | Relation::Children
             | Relation::Parents
             | Relation::Partner
@@ -178,21 +192,25 @@ impl Action {
 }
 
 /// Items whose price a law can read: `price.bread`.
-pub const ITEMS: [&str; 7] = [
-    "bread", "flour", "wheat", "water", "salt", "logs", "firewood",
+pub const ITEMS: [&str; 8] = [
+    "bread", "flour", "wheat", "water", "salt", "logs", "firewood", "beer",
 ];
 
 /// Numbers about the whole nation: `nation.population`.
-pub const NATION_FIELDS: [&str; 11] = [
+pub const NATION_FIELDS: [&str; 15] = [
     "population",
     "adults",
     "children",
     "unemployed",
+    "seekers",
     "workers",
     "wage",
     "money",
     "savings",
     "loans",
+    "happiness",
+    "companies",
+    "private_companies",
     "year",
     "winter",
 ];

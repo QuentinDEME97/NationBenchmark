@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use super::finance::Loan;
 use crate::calendar::{
     DAYS_PER_YEAR, Day, WINTER_LENGTH, days_until_winter_ends, is_winter, winter_days_ahead,
 };
@@ -18,6 +19,7 @@ pub const BRAN: u32 = 7;
 pub const LOGS: u32 = 8;
 pub const FIREWOOD: u32 = 9;
 pub const LOANS: u32 = 10; // what the bank "makes": it sells no goods
+pub const BEER: u32 = 11;
 
 pub struct Item {
     pub id: u32,
@@ -26,7 +28,7 @@ pub struct Item {
 }
 
 /// Every item of the simulation.
-pub static ITEMS: [Item; 10] = [
+pub static ITEMS: [Item; 11] = [
     Item {
         id: WATER,
         name: "water",
@@ -77,6 +79,11 @@ pub static ITEMS: [Item; 10] = [
         name: "loans",
         unit: "money",
     },
+    Item {
+        id: BEER,
+        name: "beer",
+        unit: "L",
+    },
 ];
 
 /// The item with this id.
@@ -95,11 +102,16 @@ pub fn item_named(name: &str) -> Option<&'static Item> {
 // Market settings
 pub const DEMAND_SMOOTHING: f64 = 0.3; // weight of today in the smoothed demand
 pub const SEASONAL_DEMAND_SMOOTHING: f64 = 0.01; // the farm looks at about the last 100 days
+pub const CARRY_OVER_DAYS: f64 = 90.0; // a farm expects three months of wheat left when the new harvest comes
+pub const LAND_MARGIN: f64 = 1.25; // a farm's land feeds a quarter more than its first customers
 pub const STOCK_MARGIN: f64 = 1.1; // make 10 % more than the expected demand
 pub const STOCK_DAYS: f64 = 7.0; // goods that keep: aim for a week of stock
 pub const INPUT_STOCK_DAYS: f64 = 3.0; // companies keep 3 days of inputs
 pub const PRICE_UP: f64 = 1.05; // buyers turned away and we could not make more
-pub const PRICE_DOWN_UNSOLD: f64 = 0.97; // too much left in the evening
+pub const PRICE_UP_TO_COSTS: f64 = 1.01; // sales do not cover the day's costs: 1 % a day, up to them
+pub const COST_DAYS: f64 = 30.0; // sales are watched over about a month (a year if seasonal)
+pub const PRICE_DOWN_UNSOLD: f64 = 0.97; // too much left in the evening, a week in a row
+pub const UNSOLD_DAYS: u32 = 7; // one bad day is not a trend: a week of goods left over lowers the price
 pub const PRICE_DOWN_REFUSED: f64 = 0.99; // some customers found it too expensive
 pub const PRICE_PROBE_UP: f64 = 1.01; // nobody refused: try a slightly higher price (as in Primer's video)
 pub const MIN_MARGIN: f64 = 1.2; // floor price = unit cost + 20 % (covers waste and gives a profit)
@@ -107,7 +119,7 @@ pub const MIN_MARGIN: f64 = 1.2; // floor price = unit cost + 20 % (covers waste
 // Company money and wages
 pub const COMPANY_START_MONEY: f64 = 500.0;
 pub const START_WAGE: f64 = 1.0;
-pub const WAGE_UP: f64 = 1.02; // a job stayed open today
+pub const WAGE_UP: f64 = 1.02; // a job seeker turned down an open job: it paid too little
 pub const WAGE_DOWN: f64 = 0.995; // people are still looking for work
 pub const RESERVE_DAYS: f64 = 60.0; // a company keeps the cost of 60 days of sales; the rest is spare money
 
@@ -127,11 +139,12 @@ pub fn spoils_overnight(item: u32) -> bool {
     item == BREAD
 }
 
-/// Citizens refuse bread when they find it too expensive, so the baker can try
-/// a higher price while nobody refuses. Firewood is bought at any price in winter,
-/// and the other goods by companies: their prices only follow costs and stocks.
+/// Citizens refuse bread and beer when they find them too expensive, so the baker and
+/// the innkeeper can try a higher price while nobody refuses. Firewood is bought at any
+/// price in winter, and the other goods by companies: their prices only follow costs
+/// and stocks.
 pub fn price_is_probed(item: u32) -> bool {
-    item == BREAD
+    item == BREAD || item == BEER
 }
 
 /// Firewood is only bought in winter: it must be stocked before.
@@ -174,6 +187,13 @@ impl Recipe {
     /// Workers kept busy each day by one batch in progress.
     pub fn workers_per_batch(&self) -> f64 {
         self.labor / self.days.max(1) as f64
+    }
+
+    /// Hectares of a new farm: what feeds its customers of the day for a year, seed
+    /// taken back, and a quarter more (`LAND_MARGIN`). One batch is one hectare.
+    pub fn land_for(&self, daily_demand: f64) -> u32 {
+        let hectares = daily_demand * DAYS_PER_YEAR as f64 / self.net_output() * LAND_MARGIN;
+        hectares.ceil().max(1.0) as u32
     }
 
     pub fn in_season(&self, today: Day) -> bool {
@@ -360,10 +380,33 @@ pub struct Company {
     pub unit_cost: f64,
     /// What the company owes: to the bank, or for the bank, to the central bank
     pub debt: f64,
-    /// True if today it could not pay all its wages or its interest
-    pub could_not_pay: bool,
-    /// Days in a row it has been in trouble (see `in_trouble`)
-    pub days_in_trouble: u32,
+    /// The loans that make up its debt, each paid back day by day (none for the bank,
+    /// which owes the central bank)
+    pub loans: Vec<Loan>,
+    /// A loan it could not pay back even ten years after taking it: it fails
+    pub defaulted: bool,
+    /// What its sales bring in each day, over about a month (see `watch_days`): the bank
+    /// lends on it
+    pub revenue_ema: f64,
+    /// What it paid for work not yet turned into goods: wages, interest, instalments and
+    /// inputs, and for a farm the seed it sowed. It goes into the goods when they are made.
+    pub work_cost: f64,
+    /// What its goods in stock cost to make: each unit keeps the cost of when it was made
+    /// (a weighted average cost)
+    pub stock_cost: f64,
+    /// What a unit in stock cost to make: the price that covers what was paid for it.
+    /// 0 until its first goods are made: no effect.
+    pub cost_price: f64,
+    /// Days in a row with too much left in the evening (see `adjust_market`)
+    pub days_unsold: u32,
+    /// The citizen who founded the company, or who inherited it. None for a public
+    /// company, which belongs to the State.
+    pub owner: Option<u32>,
+    /// A private company that failed, or whose owner died without heir. It stays in the
+    /// list, so that the other companies keep their place, but it makes and sells nothing.
+    pub closed: bool,
+    /// Hectares of a farm, all sown every year (0 for a company without a season)
+    pub land: u32,
 }
 
 impl Company {
@@ -385,8 +428,16 @@ impl Company {
             held_back: false,
             unit_cost: 0.0,
             debt: 0.0,
-            could_not_pay: false,
-            days_in_trouble: 0,
+            loans: Vec::new(),
+            defaulted: false,
+            revenue_ema: price * planned_output,
+            work_cost: 0.0,
+            stock_cost: 0.0,
+            cost_price: 0.0,
+            days_unsold: 0,
+            owner: None,
+            closed: false,
+            land: 0,
         }
     }
 
@@ -403,25 +454,24 @@ impl Company {
         self.output() == LOANS
     }
 
-    /// A company is in trouble when it could not pay its wages or its interest today,
-    /// or when it cannot borrow any more: its sales must bring in more.
-    pub fn in_trouble(&self) -> bool {
-        self.could_not_pay || (self.debt > 0.0 && self.debt >= self.cash_reserve())
+    /// A private company belongs to a citizen; the others belong to the State.
+    pub fn is_private(&self) -> bool {
+        self.owner.is_some()
     }
 
-    /// Batches needed to cover a year of demand (for seasonal recipes like wheat).
-    pub fn batches_per_year(&self) -> u32 {
-        let yearly_output = self.planned_output * DAYS_PER_YEAR as f64 * STOCK_MARGIN;
-        (yearly_output / self.recipe().net_output()).ceil().max(0.0) as u32
+    /// The instalments of all its loans due on that day.
+    pub fn instalments(&self, day: Day) -> f64 {
+        self.loans.iter().map(|loan| loan.instalment(day)).sum()
     }
 
-    /// Batches to start today. A seasonal recipe plans a whole year in its season.
+    /// Batches to start today. A farm sows all its land in its season, whatever its
+    /// stock: one batch is one hectare.
     pub fn batches_wanted(&self, today: Day) -> u32 {
         let recipe = self.recipe();
         if !recipe.in_season(today) {
             0
         } else if recipe.season.is_some() {
-            self.batches_per_year()
+            self.land
                 .saturating_sub(self.batches_in_progress.len() as u32)
         } else {
             (self.planned_output / recipe.net_output()).ceil().max(0.0) as u32
@@ -429,8 +479,12 @@ impl Company {
     }
 
     /// Workers needed today: for the batches in progress and the ones we want to start.
-    /// Every company keeps at least one person, who runs it and sells.
+    /// Every company keeps at least one person, who runs it and sells. A closed company
+    /// needs nobody.
     pub fn workers_needed(&self, today: Day) -> usize {
+        if self.closed {
+            return 0;
+        }
         // Only the batches we have the inputs for: a worker with nothing to work on
         // would only cost a wage
         let recipe = self.recipe();
@@ -442,13 +496,13 @@ impl Company {
         workers.max(1)
     }
 
-    /// What can be sold: the stock, minus the seed kept for the next sowing.
+    /// What can be sold: the stock, minus the seed kept to sow all the land.
     /// While the wheat grows, nothing is kept: the coming harvest will give the seed.
     pub fn for_sale(&self) -> f64 {
         let stock = self.inventory.get(self.output());
         let mut seed = 0.0;
         if self.batches_in_progress.is_empty() {
-            seed = self.recipe().input_qty(self.output()) * self.batches_per_year() as f64;
+            seed = self.recipe().input_qty(self.output()) * self.land as f64;
         }
         (stock - seed).max(0.0)
     }
@@ -457,7 +511,7 @@ impl Company {
     /// of usual sales, and at least of one batch. Firewood is sold in winter but made
     /// all year: its maker keeps the cost of a whole winter of sales. A company pays at
     /// least one wage a day, so it always keeps at least that many days of one wage.
-    /// It is also the most a company may borrow.
+    /// The bank also borrows up to it for its own needs.
     pub fn cash_reserve(&self) -> f64 {
         let days = if needed_in_winter(self.output()) {
             WINTER_LENGTH as f64 * STOCK_MARGIN
@@ -485,7 +539,6 @@ impl Company {
         self.last_demand = 0.0;
         self.last_sold = 0.0;
         self.last_refused = 0;
-        self.could_not_pay = false;
     }
 
     /// Starts as many of the wanted batches as the workers and the inputs allow.
@@ -499,13 +552,27 @@ impl Company {
             (self.factory.can_produce(recipe, &self.inventory) / recipe.outputs[0].1).floor();
         let count = (wanted as f64).min(by_workers).min(by_inputs).max(0.0) as u32;
 
+        // A farm sows its own wheat: the seed brings its cost into the new crop
+        let output = recipe.main_output();
+        let own_input = recipe.input_qty(output);
+
         let mut started = 0;
-        while started < count
-            && self
+        while started < count {
+            let stock = self.inventory.get(output);
+            let seed_cost = if stock > 0.0 {
+                self.stock_cost * (own_input / stock).min(1.0)
+            } else {
+                0.0
+            };
+            if self
                 .factory
                 .consume_inputs(recipe, &mut self.inventory)
-                .is_ok()
-        {
+                .is_err()
+            {
+                break;
+            }
+            self.stock_cost -= seed_cost;
+            self.work_cost += seed_cost;
             self.batches_in_progress
                 .push(today + recipe.days.max(1) - 1);
             started += 1;
@@ -513,16 +580,31 @@ impl Company {
         self.held_back = started < wanted || !recipe.in_season(today);
     }
 
-    /// Batches whose time is up put their outputs in stock.
+    /// Batches whose time is up put their outputs in stock. They take their share of the
+    /// work in progress as their cost, and the cost of a unit in stock becomes the
+    /// average of the old goods and the new ones.
     pub fn finish_batches(&mut self, today: Day) {
         let recipe = &self.factory.recipes[0];
+        let in_progress = self.batches_in_progress.len();
+        let mut finished = 0;
         for finish_day in &self.batches_in_progress {
             if *finish_day <= today {
                 self.factory.add_outputs(recipe, &mut self.inventory);
+                finished += 1;
             }
         }
         self.batches_in_progress
             .retain(|finish_day| *finish_day > today);
+        if finished == 0 {
+            return;
+        }
+        let cost = self.work_cost * finished as f64 / in_progress as f64;
+        self.work_cost -= cost;
+        self.stock_cost += cost;
+        let stock = self.inventory.get(self.output());
+        if stock > 0.0 {
+            self.cost_price = self.stock_cost / stock;
+        }
     }
 
     /// A buyer asks for `wanted` units and pays at most `max_price` each.
@@ -556,6 +638,7 @@ impl Company {
         self.last_demand += wanted;
         let sold = wanted.min(self.for_sale());
         let output = self.output();
+        self.take_stock_cost(sold);
         self.inventory.add(output, -sold);
         buyer.balance -= sold * price_paid;
         self.bank_account.balance += sold * self.price;
@@ -581,9 +664,43 @@ impl Company {
             // Enough for the rest of this winter, or for all of the next one
             self.demand_ema * winter_days_ahead(today) as f64 * STOCK_MARGIN
         } else if self.recipe().season.is_some() {
-            self.demand_ema * self.days_until_harvest(today) as f64 // last until the harvest
+            // Last until the harvest, with three months to spare when it comes: a farm
+            // can only change its plan once a year
+            self.demand_ema * (self.days_until_harvest(today) as f64 + CARRY_OVER_DAYS)
         } else {
             self.demand_ema * STOCK_DAYS
+        }
+    }
+
+    /// Evening, before `adjust_market`: what the company paid out today (wages, interest
+    /// and instalments) goes into the work in progress, and today's sales join its
+    /// smoothed revenue.
+    pub fn count_costs(&mut self, paid_today: f64) {
+        self.work_cost += paid_today;
+        let days = self.watch_days();
+        self.revenue_ema += (self.last_sold * self.price - self.revenue_ema) / days;
+    }
+
+    /// Takes `quantity` of its goods out of the stock (sold, sown, thrown away): they
+    /// take their share of the stock's cost with them, and the cost of a unit stays the
+    /// same. Call it before the goods leave the inventory. Returns their cost.
+    pub fn take_stock_cost(&mut self, quantity: f64) -> f64 {
+        let stock = self.inventory.get(self.output());
+        if stock <= 0.0 {
+            return 0.0;
+        }
+        let cost = self.stock_cost * (quantity / stock).min(1.0);
+        self.stock_cost -= cost;
+        cost
+    }
+
+    /// Days over which its sales are watched: about a month, and a year for a seasonal
+    /// business, whose sales follow the seasons: firewood sells only in winter.
+    pub fn watch_days(&self) -> f64 {
+        if self.recipe().season.is_some() || needed_in_winter(self.output()) {
+            DAYS_PER_YEAR as f64
+        } else {
+            COST_DAYS
         }
     }
 
@@ -595,9 +712,10 @@ impl Company {
         let seasonal = self.recipe().season.is_some();
 
         // Orders that could not be served come back the next day. The farm sows once
-        // a year, so it plans from what it really sold, over about 100 days.
+        // a year, so it looks at its orders over about 100 days. Buyers turned away count
+        // too: a shortage must make it sow more, not less.
         if seasonal {
-            self.demand_ema = SEASONAL_DEMAND_SMOOTHING * self.last_sold
+            self.demand_ema = SEASONAL_DEMAND_SMOOTHING * self.last_demand
                 + (1.0 - SEASONAL_DEMAND_SMOOTHING) * self.demand_ema;
         } else if needed_in_winter(self.output()) && !is_winter(today) {
             // Nobody buys firewood in summer: remember the demand of last winter
@@ -607,19 +725,24 @@ impl Company {
         }
         let target = self.target_stock(today);
         let one_batch = self.recipe().outputs[0].1; // batches cannot be split: allow one extra
+        let unsold = left > 2.0 * target + one_batch;
+        self.days_unsold = if unsold { self.days_unsold + 1 } else { 0 };
 
         // 1. Price. A price only goes up on a day with sales: with no customer,
         //    a higher price brings in nothing.
         let sold_today = self.last_sold > 0.0;
-        if self.in_trouble() {
-            // Sales must pay what we owe: raise the price, never lower it
-            if sold_today {
-                self.price *= PRICE_UP;
-            }
-        } else if shortage && self.held_back && sold_today {
+        if shortage && self.held_back && sold_today {
             self.price *= PRICE_UP; // we cannot make more: only the price can move
-        } else if left > 2.0 * target + one_batch {
-            self.price *= PRICE_DOWN_UNSOLD;
+        } else if sold_today && self.price < self.cost_price {
+            // Sales do not cover what it pays out: aim at the price that does, a step at a
+            // time, never beyond. Never lower the price meanwhile.
+            self.price = (self.price * PRICE_UP_TO_COSTS).min(self.cost_price);
+        } else if unsold {
+            // Too much left: the price holds, and only a week of it lowers the price
+            if self.days_unsold >= UNSOLD_DAYS {
+                self.price *= PRICE_DOWN_UNSOLD;
+                self.days_unsold = 0;
+            }
         } else if self.last_refused > 0 {
             self.price *= PRICE_DOWN_REFUSED;
         } else if price_is_probed(self.output()) && sold_today {
@@ -637,10 +760,8 @@ impl Company {
             // Spread what is missing for the coming winter over the days left until it ends
             ((target - left) / days_until_winter_ends(today) as f64).max(0.0)
         } else if seasonal {
-            // The farm sows every year for a full year of sales. Only a really large
-            // surplus (more than twice the target) makes it sow less, over a year.
-            let surplus = (left - 2.0 * target).max(0.0);
-            (self.demand_ema - surplus / DAYS_PER_YEAR as f64).max(0.0)
+            // The harvest of all its land, seed taken back, as a daily output
+            self.land as f64 * self.recipe().net_output() / DAYS_PER_YEAR as f64
         } else {
             // Make the demand, plus or minus what brings the stock back to target within a week
             (self.demand_ema + (target - left) / STOCK_DAYS).max(0.0)
@@ -1097,7 +1218,7 @@ mod tests {
     #[test]
     fn farm_does_not_sell_its_seed() {
         let mut farm = test_farm();
-        // 1 a day planned → 365 × 1.1 / 300 net → 2 batches a year → 200 kept as seed
+        farm.land = 2; // 2 hectares, 100 kg of seed each
         farm.inventory.add(WHEAT, 250.0);
         let mut buyer = BankAccount { balance: 1000.0 };
 
@@ -1148,7 +1269,7 @@ mod tests {
     fn long_batch_is_ready_after_its_days() {
         let mut farm = test_farm();
         farm.inventory.add(WHEAT, 200.0);
-        farm.planned_output = 0.5; // 365 × 0.5 × 1.1 / 300 → 1 batch this season
+        farm.land = 1; // one hectare to sow this season
 
         farm.start_batches(100, 10);
         assert_eq!(farm.inventory.get(WHEAT), 100.0); // seed is in the ground
@@ -1187,25 +1308,78 @@ mod tests {
     }
 
     #[test]
-    fn a_company_in_trouble_raises_its_price_on_a_day_with_sales() {
-        let mut company = bread_company();
-        company.could_not_pay = true;
+    fn a_company_below_its_costs_raises_its_price_by_one_percent_up_to_them() {
+        let mut company = bread_company(); // sells at 1.0
         company.last_demand = 2.0;
         company.last_sold = 2.0;
+        company.cost_price = 1.005; // its costs need half a percent more
 
         company.adjust_market(0, 10.0, 0.1); // bread left over: it would lower its price
+        assert_eq!(company.price, 1.005); // up to its costs, never beyond
 
-        assert_eq!(company.price, PRICE_UP);
+        company.cost_price = 2.0;
+        company.adjust_market(1, 0.0, 0.1);
+        assert!((company.price - 1.005 * PRICE_UP_TO_COSTS).abs() < 1e-12); // 1 % a day
     }
 
     #[test]
     fn without_sales_a_price_does_not_go_up() {
         let mut company = bread_company();
-        company.could_not_pay = true; // in trouble, but nobody bought anything today
+        company.cost_price = 2.0; // below its costs, but nobody bought anything today
 
         company.adjust_market(0, 0.0, 0.1);
 
         assert_eq!(company.price, 1.0);
+    }
+
+    #[test]
+    fn goods_keep_the_cost_of_when_they_were_made() {
+        let mut farm = test_farm(); // 400 kg a batch
+        let mut buyer = BankAccount { balance: 10_000.0 };
+
+        // 600 paid for two batches: 800 kg at 0.75
+        farm.count_costs(600.0);
+        farm.batches_in_progress = vec![5, 5];
+        farm.finish_batches(5);
+        assert!((farm.cost_price - 0.75).abs() < 1e-9);
+
+        // Wheat left unsold keeps its cost: the price of a kilo does not go up
+        farm.sell(100.0, &mut buyer, f64::INFINITY);
+        assert!((farm.stock_cost - 700.0 * 0.75).abs() < 1e-9);
+        assert!((farm.cost_price - 0.75).abs() < 1e-9);
+
+        // A dearer harvest: 800 kg at 1.25 more. A kilo now costs the average of both
+        farm.count_costs(1_000.0);
+        farm.batches_in_progress = vec![20, 20];
+        farm.finish_batches(20);
+        assert!((farm.cost_price - (525.0 + 1_000.0) / 1_500.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_farm_sows_its_own_wheat_at_what_it_cost() {
+        let mut farm = test_farm(); // 100 kg of seed a hectare
+        farm.land = 1;
+        farm.inventory.add(WHEAT, 400.0);
+        farm.stock_cost = 400.0; // a kilo cost 1
+
+        farm.start_batches(100, 10);
+
+        // The seed takes its cost with it, into the new crop
+        assert!((farm.stock_cost - 300.0).abs() < 1e-9);
+        assert!((farm.work_cost - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_shortage_it_cannot_make_up_raises_the_price_faster_than_its_costs() {
+        let mut company = bread_company();
+        company.last_demand = 8.0;
+        company.last_sold = 5.0;
+        company.held_back = true;
+        company.cost_price = 2.0;
+
+        company.adjust_market(0, 0.0, 0.1);
+
+        assert_eq!(company.price, PRICE_UP);
     }
 
     #[test]
@@ -1221,15 +1395,18 @@ mod tests {
     }
 
     #[test]
-    fn too_much_left_lowers_price_and_plan() {
+    fn a_week_of_goods_left_over_lowers_the_price() {
         let mut company = bread_company();
-        company.last_demand = 2.0;
-        company.last_sold = 2.0;
-
-        company.adjust_market(0, 3.0, 0.1);
-
+        for day in 0..UNSOLD_DAYS {
+            company.last_demand = 2.0;
+            company.last_sold = 2.0;
+            company.adjust_market(day as Day, 3.0, 0.1);
+            assert!(company.planned_output < 5.0); // the plan follows at once
+            if day + 1 < UNSOLD_DAYS {
+                assert_eq!(company.price, 1.0); // one bad day is not a trend
+            }
+        }
         assert!(company.price < 1.0);
-        assert!(company.planned_output < 5.0);
     }
 
     #[test]
@@ -1256,17 +1433,34 @@ mod tests {
     }
 
     #[test]
-    fn huge_granary_makes_the_farm_sow_less() {
+    fn a_farm_sows_all_its_land_whatever_its_stock() {
+        let mut farm = test_farm(); // sows from day 100 to day 110
+        farm.land = 5;
+        farm.inventory.add(WHEAT, 100_000.0); // years of wheat in stock
+
+        assert_eq!(farm.batches_wanted(50), 0); // out of season
+        assert_eq!(farm.batches_wanted(100), 5);
+        farm.batches_in_progress = vec![109, 109];
+        assert_eq!(farm.batches_wanted(101), 3); // the hectares not sown yet
+    }
+
+    #[test]
+    fn a_farm_has_the_land_to_feed_its_first_customers_and_a_quarter_more() {
+        // 30 kg a day for a year is 10 950 kg: 36.5 hectares of 300 kg net, and a quarter more
+        let farm = test_farm();
+        assert_eq!(farm.recipe().land_for(30.0), 46);
+    }
+
+    #[test]
+    fn buyers_turned_away_count_in_a_farms_demand() {
         let mut farm = test_farm();
         farm.demand_ema = 10.0;
-        farm.last_sold = 10.0;
+        farm.last_demand = 30.0; // asked for 30, but nothing left to sell
+        farm.last_sold = 0.0;
 
-        farm.adjust_market(0, 1000.0, 0.1); // normal stock
-        let normal_plan = farm.planned_output;
-        farm.adjust_market(0, 100_000.0, 0.1); // a huge granary
+        farm.adjust_market(0, 0.0, 0.1);
 
-        assert!((normal_plan - 10.0).abs() < 1e-9);
-        assert!(farm.planned_output < normal_plan);
+        assert!(farm.demand_ema > 10.0);
     }
 
     #[test]

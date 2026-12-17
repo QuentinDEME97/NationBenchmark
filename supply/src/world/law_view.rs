@@ -51,6 +51,14 @@ impl Nation {
         }
     }
 
+    /// The companies still open: a closed company is out of the laws' reach.
+    fn open_company_refs(&self) -> Vec<EntityRef> {
+        (0..self.companies.len())
+            .filter(|&c| !self.companies[c].closed)
+            .map(EntityRef::Company)
+            .collect()
+    }
+
     /// The citizens for which `keep` is true, as entities.
     fn citizens_where(&self, keep: impl Fn(&Citizen) -> bool) -> Vec<EntityRef> {
         self.citizens
@@ -67,13 +75,15 @@ fn truth(condition: bool) -> f64 {
 }
 
 /// The fields of a citizen, as named in the law files.
-fn citizen_field(citizen: &Citizen, name: &str, today: Day) -> f64 {
+fn citizen_field(nation: &Nation, citizen: &Citizen, name: &str) -> f64 {
+    let today = nation.day;
     match name {
         "age" => citizen.age(today) as f64,
         "adult" => truth(citizen.is_adult(today)),
         "savings" => citizen.bank_account.balance,
         "wage" => citizen.wage_today,
         "employed" => truth(citizen.employer.is_some()),
+        "seeking" => truth(citizen.is_seeking_work(today, nation.bread_price())),
         "days_employed" if citizen.employer.is_some() => (today - citizen.hired_day) as f64,
         "hungry" => truth(citizen.is_hungry()),
         "cold" => truth(citizen.cold),
@@ -89,7 +99,7 @@ impl World for Nation {
     fn all(&self, kind: EntityKind) -> Vec<EntityRef> {
         match kind {
             EntityKind::Citizen => self.citizens_where(|_| true),
-            EntityKind::Company => (0..self.companies.len()).map(EntityRef::Company).collect(),
+            EntityKind::Company => self.open_company_refs(),
             EntityKind::State => vec![EntityRef::State],
         }
     }
@@ -97,8 +107,14 @@ impl World for Nation {
     fn related(&self, from: EntityRef, relation: Relation) -> Vec<EntityRef> {
         let today = self.day;
         match (relation, from) {
+            // The owner who works in their company is not one of its employees
             (Relation::Employees, EntityRef::Company(company)) => {
-                self.citizens_where(|c| c.employer == Some(company))
+                let owner = self.companies.get(company).and_then(|c| c.owner);
+                self.citizens_where(|c| c.employer == Some(company) && Some(c.id) != owner)
+            }
+            (Relation::Owner, EntityRef::Company(company)) => {
+                let owner = self.companies.get(company).and_then(|c| c.owner);
+                self.citizens_where(|c| Some(c.id) == owner)
             }
             (Relation::Employer, EntityRef::Citizen(id)) => {
                 match self.citizen(id).and_then(|c| c.employer) {
@@ -121,7 +137,7 @@ impl World for Nation {
             }
             (Relation::Citizens, _) => self.citizens_where(|_| true),
             (Relation::Adults, _) => self.citizens_where(|c| c.is_adult(today)),
-            (Relation::Companies, _) => (0..self.companies.len()).map(EntityRef::Company).collect(),
+            (Relation::Companies, _) => self.open_company_refs(),
             (Relation::State, _) => vec![EntityRef::State],
             // Law files are checked when loaded, so no other pair is ever asked
             _ => vec![],
@@ -131,7 +147,7 @@ impl World for Nation {
     fn field(&self, of: EntityRef, name: &str) -> f64 {
         match of {
             EntityRef::Citizen(id) => match self.citizen(id) {
-                Some(citizen) => citizen_field(citizen, name, self.day),
+                Some(citizen) => citizen_field(self, citizen, name),
                 None => 0.0,
             },
             EntityRef::Company(index) => {
@@ -142,6 +158,8 @@ impl World for Nation {
                     "price" => company.price,
                     "wage" => company.wage,
                     "debt" => company.debt,
+                    "workers" => self.workers_of(index) as f64,
+                    "private" => truth(company.is_private()),
                     _ => 0.0,
                 }
             }
@@ -180,11 +198,22 @@ impl World for Nation {
             "adults" => count(&|c| c.is_adult(today)),
             "children" => count(&|c| !c.is_adult(today)),
             "unemployed" => count(&|c| c.is_adult(today) && c.employer.is_none()),
+            "seekers" => {
+                let bread_price = self.bread_price();
+                count(&|c| c.is_seeking_work(today, bread_price))
+            }
             "workers" => self.workers() as f64,
             "wage" => self.average_wage(),
             "money" => self.total_money(),
             "savings" => self.citizens.iter().map(|c| c.bank_account.balance).sum(),
             "loans" => self.loans(),
+            "happiness" => self.adults_happiness(|_| true),
+            "companies" => self.open_companies() as f64,
+            "private_companies" => self
+                .companies
+                .iter()
+                .filter(|company| !company.closed && company.is_private())
+                .count() as f64,
             "year" => year_of(today) as f64,
             "winter" => truth(is_winter(today)),
             _ => 0.0,
@@ -226,6 +255,7 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
 
     use super::*;
+    use crate::world::genome::{Genome, Trait};
     use crate::world::people::Gender;
 
     /// Day 0: a couple aged 30 (ids 1 and 2), their child aged 2 (id 3),
@@ -233,16 +263,67 @@ mod tests {
     fn family() -> Nation {
         let mut rng = StdRng::seed_from_u64(1);
         let mut nation = Nation::new(1, "Test");
-        nation.add_citizen(30, Gender::Female, &mut rng);
-        nation.add_citizen(30, Gender::Male, &mut rng);
+        nation.add_citizen(30, Gender::Female);
+        nation.add_citizen(30, Gender::Male);
         nation.citizens[0].partner_id = Some(2);
         nation.citizens[1].partner_id = Some(1);
         nation.day = -2 * crate::calendar::DAYS_PER_YEAR;
-        nation.add_child(1, 2, &mut rng);
+        nation.add_child(1, 2, Genome::default(), &mut rng);
         nation.day = 0;
-        nation.add_citizen(20, Gender::Male, &mut rng);
+        nation.add_citizen(20, Gender::Male);
         nation.citizens[3].employer = Some(0);
         nation
+    }
+
+    #[test]
+    fn laws_see_who_owns_a_private_company_and_spare_it_the_dividend() {
+        use crate::law::Legislation;
+        use crate::world::economy::{Company, Factory, Recipe, WATER};
+
+        let mut nation = family();
+        let well = |name: &str| {
+            let recipe = Recipe {
+                outputs: vec![(WATER, 1.0)],
+                labor: 1.0,
+                days: 1,
+                ..Default::default()
+            };
+            let factory = Factory {
+                name: name.to_string(),
+                recipes: vec![recipe],
+            };
+            Company::new(factory, 1.0, 1.0)
+        };
+        nation.companies.push(well("well"));
+        nation.companies.push(well("well 2"));
+        nation.companies[1].owner = Some(4); // the single adult works in their own company
+        nation.citizens[3].employer = Some(1);
+
+        assert_eq!(nation.field(EntityRef::Company(0), "private"), 0.0);
+        assert_eq!(nation.field(EntityRef::Company(1), "private"), 1.0);
+        assert_eq!(
+            ids(nation.related(EntityRef::Company(1), Relation::Owner)),
+            [4]
+        );
+        assert!(
+            nation
+                .related(EntityRef::Company(0), Relation::Owner)
+                .is_empty()
+        );
+        // The owner works there, but is not one of its employees
+        assert!(
+            nation
+                .related(EntityRef::Company(1), Relation::Employees)
+                .is_empty()
+        );
+
+        let dividend = Legislation::parse(
+            "- law: dividende\n  rules:\n    - entity: Company\n      pays: self.money * 0.1\n      to: State\n      if: not self.private",
+        )
+        .unwrap();
+        dividend.apply_payments(&mut nation);
+        assert_eq!(nation.companies[0].bank_account.balance, 450.0);
+        assert_eq!(nation.companies[1].bank_account.balance, 500.0);
     }
 
     fn ids(entities: Vec<EntityRef>) -> Vec<u32> {
@@ -306,6 +387,33 @@ mod tests {
         assert_eq!(nation.nation("year"), 1.0);
         assert_eq!(nation.nation("winter"), 1.0); // the 1st of January
         assert_eq!(nation.field(EntityRef::Citizen(1), "cold"), 0.0);
+    }
+
+    #[test]
+    fn a_job_seeker_is_an_adult_without_a_job_who_looks_for_one() {
+        let mut nation = family(); // no bakery: bread costs nothing
+        nation.citizens[0].genome = Genome::default().with_trait(Trait::Work, false); // lazy
+        nation.citizens[1].genome = Genome::default();
+
+        assert_eq!(nation.field(EntityRef::Citizen(1), "seeking"), 0.0); // lazy, 100 put aside
+        assert_eq!(nation.field(EntityRef::Citizen(2), "seeking"), 1.0);
+        assert_eq!(nation.field(EntityRef::Citizen(3), "seeking"), 0.0); // a child
+        assert_eq!(nation.field(EntityRef::Citizen(4), "seeking"), 0.0); // has a job
+        assert_eq!(nation.nation("seekers"), 1.0);
+        assert_eq!(nation.nation("unemployed"), 2.0); // the lazy woman too
+
+        nation.citizens[0].food_reserve = 1.0; // hungry: in need, she looks for work
+        assert_eq!(nation.nation("seekers"), 2.0);
+    }
+
+    #[test]
+    fn the_happiness_of_the_nation_is_a_poll_of_its_adults() {
+        let mut nation = family();
+        for (citizen, happiness) in nation.citizens.iter_mut().zip([1.0, 2.0, -5.0, 3.0]) {
+            citizen.happiness = happiness;
+        }
+
+        assert_eq!(nation.nation("happiness"), 2.0); // the child is not asked
     }
 
     #[test]

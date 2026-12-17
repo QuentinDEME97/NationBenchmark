@@ -20,7 +20,7 @@
   description: Un contrat dure au moins 30 jours, sauf dans le bois.
   rules:
     - entity: Company
-      makes: [water, salt, wheat, flour, bread]
+      makes: [water, salt, wheat, flour, bread, beer]
       cannot: fire
       who: employees
       if: target.days_employed < 30

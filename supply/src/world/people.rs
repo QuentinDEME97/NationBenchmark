@@ -4,6 +4,7 @@
 use rand::{Rng, rngs::StdRng};
 
 use super::economy::BankAccount;
+use super::genome::{Genome, Trait};
 use crate::calendar::{DAYS_PER_YEAR, Day};
 
 // Demography settings
@@ -12,15 +13,47 @@ pub const PREGNANCY_DAYS: Day = 270;
 pub const BREASTFEEDING_DAYS: Day = 365; // no new pregnancy during this time (tunable)
 pub const COUPLE_CHANCE_PER_DAY: f64 = 1.0 / 730.0; // lower = later couples = fewer children (tunable)
 pub const MAX_AGE_GAP: u32 = 10; // max age difference inside a couple
-pub const MARRY_SAVINGS_BREADS: f64 = 3.0; // a couple needs savings worth 60 breads to set up a home
-pub const FOOD_RESERVE_DAYS: f64 = 3.0; // a well-fed citizen survives 30 days without bread (tunable)
+pub const FOOD_RESERVE_DAYS: f64 = 3.0; // a well-fed citizen survives 3 days without bread (tunable)
 pub const BREAD_FOOD_DAYS: f64 = 1.2; // a bread feeds a bit more than a day: eating daily rebuilds the reserve
-pub const HUNGRY_BELOW: f64 = 2.0; // reserve under this (3 days missed): pays any price
-pub const FAMINE_BELOW: f64 = 2.0; // reserve under this (10 days missed): a woman cannot conceive
+pub const HUNGRY_BELOW: f64 = 2.0; // reserve under this (2 days missed): pays any price
+pub const FAMINE_BELOW: f64 = 2.0; // reserve under this (2 days missed): a woman cannot conceive
 
 // Heating settings
 pub const WOOD_PER_HOUSEHOLD: f64 = 15.0; // kg of firewood a household burns on a winter day (about 5 stères a winter)
 pub const COLD_DEATH_FACTOR: f64 = 5.0; // a day without heating multiplies the risk of dying that day (an assumption)
+
+// Character settings: how the Spending and Work traits shape behaviour (see genome.rs)
+pub const MAX_PRICE_AVERAGE: f64 = 1.75; // max bread price at 0 on Spending
+pub const MAX_PRICE_PER_SPENDING: f64 = 2.0; // so up to 3.75 for the biggest spender
+pub const MAX_PRICE_FLOOR: f64 = 0.25; // even the stingiest buys bread at this price
+pub const ACCEPTED_WAGE_BREADS: f64 = 1.5; // lowest wage accepted at 0 on Spending and Work, in breads
+pub const ACCEPTED_WAGE_PER_SPENDING: f64 = 0.5; // a big spender (+1) asks for 0.5 bread more
+pub const ACCEPTED_WAGE_PER_WORK: f64 = 0.5; // a hard worker (+1) settles for 0.5 bread less
+pub const NEED_SAVINGS_BREADS: f64 = 10.0; // under these savings a citizen is in need
+
+// Savings a citizen keeps safe: never spent at the inn, nor put into a company
+pub const SAVINGS_CUSHION_BREADS: f64 = 30.0;
+
+// Outings: how much an adult spends on beer at the inn. The daily budget is a share of
+// the savings above the cushion: 2.5 % × (Spending + 0.4), so nothing for the stingy
+// (-0.4 or less), 1 % at 0, 2 % at +0.4 and 3.5 % at +1.
+pub const OUTING_SHARE_PER_SPENDING: f64 = 0.025;
+pub const OUTING_SPENDING_OFFSET: f64 = 0.4;
+// What a citizen drinks at the inn in an evening, in litres: at least a demi of 25 cl
+// (a budget that does not pay it stays home), at most four
+pub const MIN_BEER_PER_EVENING: f64 = 0.25;
+pub const MAX_BEER_PER_EVENING: f64 = 1.0;
+
+// Happiness settings: the daily score and how happiness follows it
+pub const HAPPINESS_DAYS: f64 = 30.0; // happiness follows the daily score over about a month
+pub const HUNGRY_SCORE: f64 = -2.0;
+pub const FED_SCORE: f64 = 1.0; // ate a bread today, and is not hungry
+pub const COLD_SCORE: f64 = -1.0;
+pub const CHILD_SCORE_PER_FAMILY: f64 = 0.5; // a living child counts half as much as a partner
+pub const REASSURING_SAVINGS_BREADS: f64 = 30.0; // these savings fully reassure a stingy citizen
+pub const GRIEF_PARTNER_OR_CHILD: f64 = 2.0; // grief at the death of a partner or a child
+pub const GRIEF_PARENT: f64 = 1.0; // grief at the death of a parent
+pub const GRIEF_KEPT_PER_DAY: f64 = 0.99; // grief fades by half in about 69 days
 
 #[derive(Debug, PartialEq)]
 pub enum Gender {
@@ -47,11 +80,13 @@ impl Gender {
     }
 }
 
-/// A pregnancy in progress: who the father is and when the baby is due.
+/// A pregnancy in progress: who the father is, when the baby is due, and the baby's
+/// genome, drawn at conception (the father may die before the birth).
 #[derive(Debug, Clone, Copy)]
 pub struct Pregnancy {
     pub father_id: u32,
     pub due_day: Day,
+    pub child_genome: Genome,
 }
 
 #[derive(Debug)]
@@ -61,8 +96,6 @@ pub struct Citizen {
     pub birth_day: Day,
     pub gender: Gender,
     pub bank_account: BankAccount,
-    /// Above this price the citizen does not buy bread (unless hungry)
-    pub max_bread_price: f64,
     pub mother_id: Option<u32>,
     pub father_id: Option<u32>,
     pub partner_id: Option<u32>,
@@ -79,16 +112,26 @@ pub struct Citizen {
     pub wage_today: f64,
     /// True if the citizen's household could not heat their home today (winter only)
     pub cold: bool,
+    /// Inherited at conception, never changes (see genome.rs). The laws do not see it.
+    pub genome: Genome,
+    /// True if the citizen ate a bread today
+    pub ate_today: bool,
+    /// True if the citizen spent the evening at the inn today
+    pub went_out: bool,
+    /// How well life goes, smoothed over about a month around the level of the Mood trait
+    pub happiness: f64,
+    /// Grief for a close relative who died. It fades a little every day.
+    pub grief: f64,
 }
 
 impl Citizen {
-    pub fn new(id: u32, birth_day: Day, gender: Gender, rng: &mut StdRng) -> Citizen {
+    /// A citizen with an average genome: the nation gives the real one (see `Nation`).
+    pub fn new(id: u32, birth_day: Day, gender: Gender) -> Citizen {
         Citizen {
             id,
             birth_day,
             gender,
             bank_account: BankAccount::new(),
-            max_bread_price: Citizen::random_max_price(rng),
             mother_id: None,
             father_id: None,
             partner_id: None,
@@ -99,13 +142,115 @@ impl Citizen {
             hired_day: 0,
             wage_today: 0.0,
             cold: false,
+            genome: Genome::default(),
+            ate_today: false,
+            went_out: false,
+            happiness: 0.0,
+            grief: 0.0,
         }
     }
 
-    /// Each citizen has their own max price, between 0.50 and 3.00. This creates
-    /// a demand curve: the more expensive the bread, the fewer buyers.
-    pub fn random_max_price(rng: &mut StdRng) -> f64 {
-        0.5 + rng.random::<f64>() * 2.5
+    /// Above this price the citizen does not buy bread, unless hungry: from 0.25 for the
+    /// stingiest to 3.75 for the biggest spender. This makes the demand curve: the more
+    /// expensive the bread, the fewer buyers. The bread price settles where the stingiest
+    /// start to refuse it.
+    pub fn max_bread_price(&self) -> f64 {
+        let spending = self.genome.trait_value(Trait::Spending);
+        (MAX_PRICE_AVERAGE + MAX_PRICE_PER_SPENDING * spending).max(MAX_PRICE_FLOOR)
+    }
+
+    /// The lowest wage the citizen accepts for a job: a big spender asks for more, a hard
+    /// worker settles for less. Nobody works for less than the price of a bread, and a
+    /// citizen in need takes any job that pays that.
+    pub fn lowest_wage_accepted(&self, bread_price: f64) -> f64 {
+        if self.is_in_need(bread_price) {
+            return bread_price;
+        }
+        let spending = self.genome.trait_value(Trait::Spending);
+        let work = self.genome.trait_value(Trait::Work);
+        let breads = ACCEPTED_WAGE_BREADS + ACCEPTED_WAGE_PER_SPENDING * spending
+            - ACCEPTED_WAGE_PER_WORK * work;
+        bread_price * breads.max(1.0)
+    }
+
+    /// A lazy citizen (-0.4 or less on Work) looks for work only when in need. Everybody
+    /// else always looks.
+    pub fn looks_for_work(&self, bread_price: f64) -> bool {
+        !self.genome.is_low(Trait::Work) || self.is_in_need(bread_price)
+    }
+
+    /// An adult without a job who looks for one: the job seekers a State can count.
+    pub fn is_seeking_work(&self, today: Day, bread_price: f64) -> bool {
+        self.is_adult(today) && self.employer.is_none() && self.looks_for_work(bread_price)
+    }
+
+    /// What the citizen spends on beer at the inn today: a share of the savings above a
+    /// cushion of 30 breads. The share grows with Spending: nothing for the stingy (-0.4
+    /// or less), 1 % a day at 0, 3.5 % at +1.
+    pub fn outing_budget(&self, bread_price: f64) -> f64 {
+        let spending = self.genome.trait_value(Trait::Spending);
+        let share = (OUTING_SHARE_PER_SPENDING * (spending + OUTING_SPENDING_OFFSET)).max(0.0);
+        let spare = self.bank_account.balance - SAVINGS_CUSHION_BREADS * bread_price;
+        share * spare.max(0.0)
+    }
+
+    /// The level happiness returns to when nothing happens: the Mood trait, from -1 to +1.
+    pub fn base_happiness(&self) -> f64 {
+        self.genome.trait_value(Trait::Mood)
+    }
+
+    /// How today went, for this citizen and their genes: food and warmth for everyone;
+    /// for an adult, a job and a family that suit their Work and Family traits, and an
+    /// evening at the inn for a spender; savings that reassure the stingy; less the grief
+    /// for a relative who died.
+    pub fn daily_score(&self, today: Day, bread_price: f64, has_child: bool) -> f64 {
+        let mut score = if self.is_hungry() {
+            HUNGRY_SCORE
+        } else if self.ate_today {
+            FED_SCORE
+        } else {
+            0.0
+        };
+        if self.cold {
+            score += COLD_SCORE;
+        }
+        if self.is_adult(today) {
+            // A situation that suits the trait makes a good day, the other one a bad day
+            let work = self.genome.trait_value(Trait::Work);
+            score += if self.employer.is_some() { work } else { -work };
+            let family = self.genome.trait_value(Trait::Family);
+            score += if self.partner_id.is_some() {
+                family
+            } else {
+                -family
+            };
+            if has_child {
+                score += CHILD_SCORE_PER_FAMILY * family;
+            }
+            let spending = self.genome.trait_value(Trait::Spending);
+            if spending > 0.0 {
+                score += if self.went_out { spending } else { -spending };
+            }
+        }
+        let spending = self.genome.trait_value(Trait::Spending);
+        if spending < 0.0 && bread_price > 0.0 {
+            let reassurance = self.bank_account.balance / (REASSURING_SAVINGS_BREADS * bread_price);
+            score += -spending * reassurance.clamp(0.0, 1.0);
+        }
+        score - self.grief
+    }
+
+    /// Happiness moves a thirtieth of the way towards the Mood level plus today's score.
+    /// Grief fades a little.
+    pub fn update_happiness(&mut self, score: f64) {
+        let target = self.base_happiness() + score;
+        self.happiness += (target - self.happiness) / HAPPINESS_DAYS;
+        self.grief *= GRIEF_KEPT_PER_DAY;
+    }
+
+    /// In need: hungry, or with savings under 10 breads.
+    pub fn is_in_need(&self, bread_price: f64) -> bool {
+        self.is_hungry() || self.bank_account.balance < NEED_SAVINGS_BREADS * bread_price
     }
 
     /// Chance of dying today of age or illness. A day without heating multiplies it:
@@ -135,6 +280,7 @@ impl Citizen {
     /// Each day uses one day of food reserve. A bread gives a bit more than one day,
     /// so eating every day slowly rebuilds the reserve, and half rations slowly empty it.
     pub fn live_one_day(&mut self, fed: bool) {
+        self.ate_today = fed;
         self.food_reserve -= 1.0;
         if fed {
             self.food_reserve = (self.food_reserve + BREAD_FOOD_DAYS).min(FOOD_RESERVE_DAYS);
@@ -206,28 +352,19 @@ pub fn are_related(a: &Citizen, b: &Citizen) -> bool {
 }
 
 /// Can these two singles form a couple?
-pub fn can_form_couple(woman: &Citizen, man: &Citizen, today: Day, bread_price: f64) -> bool {
+pub fn can_form_couple(woman: &Citizen, man: &Citizen, today: Day) -> bool {
     let age_gap = woman.age(today).abs_diff(man.age(today));
-    let savings = woman.bank_account.balance + man.bank_account.balance;
-    age_gap <= MAX_AGE_GAP
-        && savings >= MARRY_SAVINGS_BREADS * bread_price
-        && !are_related(woman, man)
+    age_gap <= MAX_AGE_GAP && !are_related(woman, man)
 }
 
 #[cfg(test)]
 mod tests {
-    use rand::SeedableRng;
-
     use super::*;
-
-    fn rng() -> StdRng {
-        StdRng::seed_from_u64(1)
-    }
 
     #[test]
     fn cold_multiplies_the_risk_of_dying() {
-        let mut baby = Citizen::new(1, 0, Gender::Female, &mut rng());
-        let mut adult = Citizen::new(2, -30 * DAYS_PER_YEAR, Gender::Male, &mut rng());
+        let mut baby = Citizen::new(1, 0, Gender::Female);
+        let mut adult = Citizen::new(2, -30 * DAYS_PER_YEAR, Gender::Male);
         let warm_baby = baby.death_chance_today(10);
         let warm_adult = adult.death_chance_today(10);
 
@@ -263,7 +400,7 @@ mod tests {
 
     #[test]
     fn age_is_counted_in_full_years() {
-        let citizen = Citizen::new(1, -25 * DAYS_PER_YEAR, Gender::Female, &mut rng());
+        let citizen = Citizen::new(1, -25 * DAYS_PER_YEAR, Gender::Female);
 
         assert_eq!(citizen.age(0), 25);
         assert_eq!(citizen.age(DAYS_PER_YEAR - 1), 25);
@@ -272,7 +409,7 @@ mod tests {
 
     #[test]
     fn eating_every_day_keeps_the_reserve_full() {
-        let mut citizen = Citizen::new(1, 0, Gender::Female, &mut rng());
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
         for _ in 0..100 {
             citizen.live_one_day(true);
         }
@@ -281,23 +418,23 @@ mod tests {
 
     #[test]
     fn eating_every_other_day_slowly_empties_the_reserve() {
-        let mut citizen = Citizen::new(1, 0, Gender::Female, &mut rng());
-        for day in 0..20 {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        for day in 0..4 {
             citizen.live_one_day(day % 2 == 1);
         }
-        // 20 days used, 10 breads eaten: 30 - 20 + 12 = 22
-        assert!((citizen.food_reserve - 22.0).abs() < 1e-9);
+        // 4 days used, 2 breads eaten: 3 - 4 + 2.4 = 1.4
+        let expected = FOOD_RESERVE_DAYS - 4.0 + 2.0 * BREAD_FOOD_DAYS;
+        assert!((citizen.food_reserve - expected).abs() < 1e-9);
         assert!(citizen.is_hungry());
     }
 
     #[test]
     fn siblings_and_parents_are_related() {
-        let mut rng = rng();
-        let mother = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female, &mut rng);
-        let father = Citizen::new(2, -30 * DAYS_PER_YEAR, Gender::Male, &mut rng);
-        let mut child_1 = Citizen::new(3, 0, Gender::Male, &mut rng);
-        let mut child_2 = Citizen::new(4, 0, Gender::Female, &mut rng);
-        let stranger = Citizen::new(5, 0, Gender::Male, &mut rng);
+        let mother = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
+        let father = Citizen::new(2, -30 * DAYS_PER_YEAR, Gender::Male);
+        let mut child_1 = Citizen::new(3, 0, Gender::Male);
+        let mut child_2 = Citizen::new(4, 0, Gender::Female);
+        let stranger = Citizen::new(5, 0, Gender::Male);
         for child in [&mut child_1, &mut child_2] {
             child.mother_id = Some(1);
             child.father_id = Some(2);
@@ -311,16 +448,199 @@ mod tests {
     }
 
     #[test]
-    fn couple_needs_small_age_gap_and_savings() {
-        let mut rng = rng();
-        let woman = Citizen::new(1, -20 * DAYS_PER_YEAR, Gender::Female, &mut rng);
-        let man = Citizen::new(2, -25 * DAYS_PER_YEAR, Gender::Male, &mut rng);
-        let old_man = Citizen::new(3, -40 * DAYS_PER_YEAR, Gender::Male, &mut rng);
-        let mut poor_man = Citizen::new(4, -25 * DAYS_PER_YEAR, Gender::Male, &mut rng);
-        poor_man.bank_account.balance = -100.0;
+    fn a_couple_needs_a_small_age_gap_but_no_savings() {
+        let woman = Citizen::new(1, -20 * DAYS_PER_YEAR, Gender::Female);
+        let man = Citizen::new(2, -25 * DAYS_PER_YEAR, Gender::Male);
+        let old_man = Citizen::new(3, -40 * DAYS_PER_YEAR, Gender::Male);
+        let mut poor_man = Citizen::new(4, -25 * DAYS_PER_YEAR, Gender::Male);
+        poor_man.bank_account.balance = 0.0;
 
-        assert!(can_form_couple(&woman, &man, 0, 1.0));
-        assert!(!can_form_couple(&woman, &old_man, 0, 1.0));
-        assert!(!can_form_couple(&woman, &poor_man, 0, 1.0));
+        assert!(can_form_couple(&woman, &man, 0));
+        assert!(!can_form_couple(&woman, &old_man, 0));
+        assert!(can_form_couple(&woman, &poor_man, 0));
+    }
+
+    #[test]
+    fn a_big_spender_pays_more_for_bread_than_a_stingy_one() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        assert_eq!(citizen.max_bread_price(), 1.75); // an average genome
+
+        citizen.genome = Genome::default().with_trait(Trait::Spending, true);
+        assert_eq!(citizen.max_bread_price(), 3.75);
+
+        citizen.genome = Genome::default().with_trait(Trait::Spending, false);
+        assert_eq!(citizen.max_bread_price(), 0.25); // 1.75 - 2 is below the floor
+    }
+
+    #[test]
+    fn a_spender_asks_for_a_higher_wage_and_a_hard_worker_for_a_lower_one() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        assert_eq!(citizen.lowest_wage_accepted(2.0), 3.0); // 1.5 breads at 2.0 each
+
+        citizen.genome = Genome::default()
+            .with_trait(Trait::Spending, true)
+            .with_trait(Trait::Work, false);
+        assert_eq!(citizen.lowest_wage_accepted(2.0), 5.0); // 2.5 breads
+
+        citizen.genome = Genome::default().with_trait(Trait::Work, true);
+        assert_eq!(citizen.lowest_wage_accepted(2.0), 2.0); // 1 bread
+
+        citizen.genome = Genome::default()
+            .with_trait(Trait::Spending, false)
+            .with_trait(Trait::Work, true);
+        assert_eq!(citizen.lowest_wage_accepted(2.0), 2.0); // 0.5 bread, raised to 1
+    }
+
+    #[test]
+    fn a_citizen_in_need_takes_any_job_that_pays_a_bread() {
+        let mut spender = Citizen::new(1, 0, Gender::Female); // 100 in savings
+        spender.genome = Genome::default().with_trait(Trait::Spending, true);
+        assert_eq!(spender.lowest_wage_accepted(1.0), 2.0);
+
+        spender.bank_account.balance = 9.0; // under 10 breads
+        assert_eq!(spender.lowest_wage_accepted(1.0), 1.0);
+
+        spender.bank_account.balance = 100.0;
+        spender.food_reserve = 1.0; // hungry
+        assert_eq!(spender.lowest_wage_accepted(1.0), 1.0);
+    }
+
+    #[test]
+    fn a_lazy_citizen_looks_for_work_only_when_in_need() {
+        let mut lazy = Citizen::new(1, 0, Gender::Female);
+        lazy.genome = Genome::default().with_trait(Trait::Work, false);
+        let average = Citizen::new(2, 0, Gender::Male); // 100 in savings
+
+        lazy.bank_account.balance = 100.0;
+        assert!(!lazy.looks_for_work(1.0)); // 100 breads put aside
+        lazy.bank_account.balance = 9.0;
+        assert!(lazy.looks_for_work(1.0)); // under 10 breads
+        lazy.bank_account.balance = 100.0;
+        lazy.food_reserve = 1.0;
+        assert!(lazy.looks_for_work(1.0)); // hungry
+        assert!(average.looks_for_work(1.0));
+    }
+
+    /// An adult aged 30, average on every trait, who ate today: no job, no partner.
+    fn adult() -> Citizen {
+        let mut citizen = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
+        citizen.ate_today = true;
+        citizen
+    }
+
+    #[test]
+    fn hunger_and_cold_spoil_the_day() {
+        let mut citizen = adult();
+        assert_eq!(citizen.daily_score(0, 1.0, false), 1.0); // fed
+
+        citizen.cold = true;
+        assert_eq!(citizen.daily_score(0, 1.0, false), 0.0);
+
+        citizen.food_reserve = 1.0; // hungry, even after a bread
+        assert_eq!(citizen.daily_score(0, 1.0, false), -3.0);
+    }
+
+    #[test]
+    fn a_job_and_a_family_that_suit_the_genes_make_a_good_day() {
+        let mut worker = adult();
+        worker.genome = Genome::default().with_trait(Trait::Work, true);
+        assert_eq!(worker.daily_score(0, 1.0, false), 0.0); // fed (+1) but jobless (-1)
+        worker.employer = Some(0);
+        assert_eq!(worker.daily_score(0, 1.0, false), 2.0);
+
+        let mut lazy = adult();
+        lazy.genome = Genome::default().with_trait(Trait::Work, false);
+        assert_eq!(lazy.daily_score(0, 1.0, false), 2.0); // fed, and no job: just right
+
+        let mut loving = adult();
+        loving.genome = Genome::default().with_trait(Trait::Family, true);
+        assert_eq!(loving.daily_score(0, 1.0, false), 0.0); // fed (+1) but single (-1)
+        loving.partner_id = Some(2);
+        assert_eq!(loving.daily_score(0, 1.0, true), 2.5); // a partner and a child
+    }
+
+    #[test]
+    fn savings_reassure_the_stingy() {
+        let mut stingy = adult(); // 100 in savings
+        stingy.genome = Genome::default().with_trait(Trait::Spending, false);
+        assert_eq!(stingy.daily_score(0, 1.0, false), 2.0); // over 30 breads put aside
+
+        stingy.bank_account.balance = 15.0;
+        assert_eq!(stingy.daily_score(0, 1.0, false), 1.5);
+
+        let mut spender = adult();
+        spender.genome = Genome::default().with_trait(Trait::Spending, true);
+        let with_savings = spender.daily_score(0, 1.0, false);
+        spender.bank_account.balance = 15.0;
+        assert_eq!(spender.daily_score(0, 1.0, false), with_savings); // a spender does not care
+    }
+
+    #[test]
+    fn the_outing_budget_is_a_share_of_the_savings_above_a_cushion() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female); // 100 in savings
+        // At 0 on Spending, 1 % a day of the 70 above the cushion of 30 breads
+        assert!((citizen.outing_budget(1.0) - 0.7).abs() < 1e-9);
+        assert_eq!(citizen.outing_budget(4.0), 0.0); // 30 breads cost 120: nothing to spare
+
+        citizen.genome = Genome::default().with_trait(Trait::Spending, true);
+        assert!((citizen.outing_budget(1.0) - 2.45).abs() < 1e-9); // 3.5 % at +1
+
+        citizen.genome = Genome::default().with_trait(Trait::Spending, false);
+        assert_eq!(citizen.outing_budget(1.0), 0.0); // nothing for the stingy
+    }
+
+    #[test]
+    fn a_spender_enjoys_an_evening_at_the_inn_and_misses_it_otherwise() {
+        let spender_genome = Genome::default().with_trait(Trait::Spending, true);
+        let mut spender = adult();
+        spender.genome = spender_genome;
+        assert_eq!(spender.daily_score(0, 1.0, false), 0.0); // fed (+1) but stayed home (-1)
+        spender.went_out = true;
+        assert_eq!(spender.daily_score(0, 1.0, false), 2.0);
+
+        let mut average = adult();
+        average.went_out = true;
+        assert_eq!(average.daily_score(0, 1.0, false), 1.0); // at 0 on Spending, no matter
+
+        let mut child = Citizen::new(2, 0, Gender::Male); // born today
+        child.genome = spender_genome;
+        child.ate_today = true;
+        assert_eq!(child.daily_score(0, 1.0, false), 1.0); // children do not go to the inn
+    }
+
+    #[test]
+    fn happiness_follows_the_daily_score_over_about_a_month() {
+        let mut citizen = adult(); // Mood at 0: happiness starts at 0
+        for _ in 0..30 {
+            citizen.update_happiness(1.0);
+        }
+        // A thirtieth of the way each day: 1 - (29/30)^30, about 0.64 after a month
+        let after_a_month = 1.0 - (29.0f64 / 30.0).powi(30);
+        assert!((citizen.happiness - after_a_month).abs() < 1e-9);
+
+        for _ in 0..300 {
+            citizen.update_happiness(1.0);
+        }
+        assert!((citizen.happiness - 1.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_cheerful_citizen_returns_to_a_higher_level() {
+        let mut cheerful = adult();
+        cheerful.genome = Genome::default().with_trait(Trait::Mood, true);
+        for _ in 0..365 {
+            cheerful.update_happiness(0.0);
+        }
+        assert!((cheerful.happiness - 1.0).abs() < 0.001); // the level of the Mood trait
+    }
+
+    #[test]
+    fn grief_fades_by_half_in_about_ten_weeks() {
+        let mut citizen = adult();
+        citizen.grief = GRIEF_PARTNER_OR_CHILD;
+        for _ in 0..69 {
+            citizen.update_happiness(0.0);
+        }
+        assert!((citizen.grief - 1.0).abs() < 0.01);
     }
 }

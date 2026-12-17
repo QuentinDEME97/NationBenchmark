@@ -18,9 +18,16 @@
 //!
 //! The columns use the names of the laws: `nation.<name>`, `price.<item>`,
 //! `State.<name>`, and `<company name>.<name>` (what `self.<name>` gives in a rule about
-//! that company). Five names count what happened since the previous line: `births`,
-//! `deaths`, `starved`, `cold` and `couples`. `law.<law name>` is the money a law moved
-//! since the previous line.
+//! that company). Eight names count what happened since the previous line: `births`,
+//! `deaths`, `starved`, `cold`, `couples`, `evenings` (evenings spent at the inn),
+//! `founded` and `closed` (companies founded by citizens, and closed for good).
+//! `law.<law name>` is the money a law moved since the previous line.
+//!
+//! The logs also see what the laws cannot: the genes. `genes.<trait>` is the average of
+//! a trait over the citizens, from -1 to +1; `genes.<trait>.low` and `genes.<trait>.high`
+//! are the shares of citizens at -0.4 or less and at +0.4 or more (see genome.rs).
+//! `happiness.<trait>.low` and `happiness.<trait>.high` are the average happiness of the
+//! adults at either end of a trait: the lazy, the hard-working...
 
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
@@ -30,10 +37,12 @@ use serde::Deserialize;
 
 use crate::calendar::{Day, Every, year_of};
 use crate::law::{EntityKind, EntityRef, ITEMS, NATION_FIELDS, World, entity_value};
-use crate::world::Report;
+use crate::world::{Nation, Report, Trait};
 
 /// Names that count what happened since the previous line.
-const COUNTS: [&str; 5] = ["births", "deaths", "starved", "cold", "couples"];
+const COUNTS: [&str; 8] = [
+    "births", "deaths", "starved", "cold", "couples", "evenings", "founded", "closed",
+];
 
 /// A log file as written, before it is checked.
 #[derive(Deserialize)]
@@ -57,6 +66,22 @@ enum Column {
     /// `law.<name>`: money moved by the law since the previous line, the law being
     /// found by its place in the law file. None: no such law, the column stays at 0
     Law(Option<usize>),
+    /// `genes.work`, `genes.work.low`, `genes.work.high`: a trait of the citizens
+    Genes(Trait, GeneMeasure),
+    /// `happiness.work.low`, `happiness.work.high`: the average happiness of the adults
+    /// at one end of a trait (never `GeneMeasure::Average`)
+    Happiness(Trait, GeneMeasure),
+}
+
+/// What a `genes.` column says about a trait.
+#[derive(Debug, PartialEq)]
+enum GeneMeasure {
+    /// The average over the citizens, from -1 to +1
+    Average,
+    /// The share of citizens at -0.4 or less (« fainéant », « radin »...)
+    Low,
+    /// The share of citizens at +0.4 or more (« travailleur », « consumériste »...)
+    High,
 }
 
 /// What to write, as read from a log file and checked.
@@ -121,12 +146,18 @@ fn read_column(name: &str, companies: &[String], laws: &[String]) -> Result<Colu
         check(name, item, &ITEMS)?;
         return Ok(Column::Price(item.to_string()));
     }
+    if let Some(genes) = name.strip_prefix("genes.") {
+        return read_genes_column(name, genes);
+    }
+    if let Some(happiness) = name.strip_prefix("happiness.") {
+        return read_happiness_column(name, happiness);
+    }
 
     // `State.debt`, `bakery A.price`: who, then one of its names after the last dot
     let Some((who, field)) = name.rsplit_once('.') else {
         return Err(format!(
             "unknown column `{name}` (columns: nation.<name>, price.<item>, State.<name>, \
-             <company>.<name>, law.<law>, {})",
+             <company>.<name>, law.<law>, genes.<trait>, happiness.<trait>.low, {})",
             COUNTS.join(", ")
         ));
     };
@@ -147,6 +178,44 @@ fn read_column(name: &str, companies: &[String], laws: &[String]) -> Result<Colu
     Ok(Column::Entity(entity, field.to_string()))
 }
 
+/// `work`, `work.low` or `work.high`: what comes after `genes.` in a column name.
+fn read_genes_column(name: &str, genes: &str) -> Result<Column, String> {
+    let (trait_name, measure) = match genes.split_once('.') {
+        None => (genes, GeneMeasure::Average),
+        Some((trait_name, "low")) => (trait_name, GeneMeasure::Low),
+        Some((trait_name, "high")) => (trait_name, GeneMeasure::High),
+        Some((_, other)) => {
+            return Err(format!(
+                "`{name}`: unknown name `{other}` (genes.<trait>, genes.<trait>.low, \
+                 genes.<trait>.high)"
+            ));
+        }
+    };
+    Ok(Column::Genes(read_trait(name, trait_name)?, measure))
+}
+
+/// `work.low` or `work.high`: what comes after `happiness.` in a column name.
+fn read_happiness_column(name: &str, happiness: &str) -> Result<Column, String> {
+    let (trait_name, measure) = match happiness.split_once('.') {
+        Some((trait_name, "low")) => (trait_name, GeneMeasure::Low),
+        Some((trait_name, "high")) => (trait_name, GeneMeasure::High),
+        _ => {
+            return Err(format!(
+                "`{name}`: name an end of a trait (happiness.<trait>.low, \
+                 happiness.<trait>.high)"
+            ));
+        }
+    };
+    Ok(Column::Happiness(read_trait(name, trait_name)?, measure))
+}
+
+/// The trait a column names, or an error that lists the traits.
+fn read_trait(name: &str, trait_name: &str) -> Result<Trait, String> {
+    let known: Vec<&str> = Trait::ALL.iter().map(|t| t.name()).collect();
+    check(name, trait_name, &known)?;
+    Ok(Trait::from_name(trait_name).unwrap()) // checked just above
+}
+
 /// Ok if `part` is one of the `known` names; otherwise an error that lists them.
 fn check(name: &str, part: &str, known: &[&str]) -> Result<(), String> {
     if known.contains(&part) {
@@ -161,7 +230,9 @@ fn check(name: &str, part: &str, known: &[&str]) -> Result<(), String> {
 
 impl Column {
     /// The value of the column today. `period` is what happened since the previous line.
-    fn value(&self, world: &dyn World, period: &Report) -> f64 {
+    fn value(&self, nation: &Nation, period: &Report) -> f64 {
+        // What the laws see; only the genes columns look at the nation itself
+        let world: &dyn World = nation;
         match self {
             Column::Nation(name) => world.nation(name),
             Column::Price(item) => world.price(item),
@@ -172,10 +243,22 @@ impl Column {
                 "starved" => period.starved,
                 "cold" => period.cold,
                 "couples" => period.couples,
+                "evenings" => period.evenings,
+                "founded" => period.founded,
+                "closed" => period.closed,
                 _ => 0, // the names were checked when the file was read
             }),
             Column::Law(None) => 0.0,
             Column::Law(Some(index)) => period.law_payments.get(*index).copied().unwrap_or(0.0),
+            Column::Genes(t, GeneMeasure::Average) => nation.trait_average(*t),
+            Column::Genes(t, GeneMeasure::Low) => nation.share_of_citizens(|c| c.genome.is_low(*t)),
+            Column::Genes(t, GeneMeasure::High) => {
+                nation.share_of_citizens(|c| c.genome.is_high(*t))
+            }
+            Column::Happiness(t, GeneMeasure::Low) => {
+                nation.adults_happiness(|c| c.genome.is_low(*t))
+            }
+            Column::Happiness(t, _) => nation.adults_happiness(|c| c.genome.is_high(*t)),
         }
     }
 }
@@ -227,30 +310,30 @@ impl Log {
     }
 
     /// Adds one day to the period; on its last day, writes a line.
-    pub fn record(&mut self, world: &dyn World, today: &Report) -> io::Result<()> {
+    pub fn record(&mut self, nation: &Nation, today: &Report) -> io::Result<()> {
         self.period.add(today);
         self.days += 1;
-        if self.plan.every.is_due(world.day()) {
-            self.write_line(world)?;
+        if self.plan.every.is_due(nation.day) {
+            self.write_line(nation)?;
         }
         Ok(())
     }
 
     /// Writes the line of a period cut short, when the simulation stops in the middle of
     /// one, then saves the file.
-    pub fn finish(&mut self, world: &dyn World) -> io::Result<()> {
+    pub fn finish(&mut self, nation: &Nation) -> io::Result<()> {
         if self.days > 0 {
-            self.write_line(world)?;
+            self.write_line(nation)?;
         }
         self.file.flush()
     }
 
-    fn write_line(&mut self, world: &dyn World) -> io::Result<()> {
-        let day = world.day();
+    fn write_line(&mut self, nation: &Nation) -> io::Result<()> {
+        let day = nation.day;
         // `day` counts the days since the start: 30, 60, 90... for a log every month
         let mut values = vec![year_of(day).to_string(), (day + 1).to_string()];
         for column in &self.plan.columns {
-            values.push(number(column.value(world, &self.period)));
+            values.push(number(column.value(nation, &self.period)));
         }
         writeln!(self.file, "{}", values.join(","))?;
         self.period = Report::default();
@@ -283,6 +366,7 @@ fn csv_text(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::GeneRng;
     use rand::{SeedableRng, rngs::StdRng};
 
     fn companies() -> Vec<String> {
@@ -355,34 +439,104 @@ columns:
         assert_eq!(
             error("columns: [nation.people]"),
             "`nation.people`: unknown name `people` (known: population, adults, children, \
-             unemployed, workers, wage, money, savings, loans, year, winter)"
+             unemployed, seekers, workers, wage, money, savings, loans, happiness, companies, \
+             private_companies, year, winter)"
         );
         assert_eq!(
             error("columns: [price.cake]"),
             "`price.cake`: unknown name `cake` (known: bread, flour, wheat, water, salt, logs, \
-             firewood)"
+             firewood, beer)"
         );
         assert_eq!(
             error("columns: [bakery C.price]"),
             "`bakery C.price`: no company named \"bakery C\" (companies: farm, bakery A)"
         );
         assert_eq!(
-            error("columns: [farm.workers]"),
-            "`farm.workers`: unknown name `workers` (known: money, spare_money, price, wage, \
-             debt, employees)"
+            error("columns: [farm.profit]"),
+            "`farm.profit`: unknown name `profit` (known: money, spare_money, price, wage, \
+             debt, workers, private, employees, owner)"
         );
         assert_eq!(
             error("columns: [State.money]"),
             "`State.money`: unknown name `money` (known: treasury, debt)"
+        );
+        assert_eq!(
+            error("columns: [genes.courage]"),
+            "`genes.courage`: unknown name `courage` (known: spending, work, family, solidarity, \
+             mood, daring)"
+        );
+        assert_eq!(
+            error("columns: [genes.work.middle]"),
+            "`genes.work.middle`: unknown name `middle` (genes.<trait>, genes.<trait>.low, \
+             genes.<trait>.high)"
+        );
+        assert_eq!(
+            error("columns: [happiness.work]"),
+            "`happiness.work`: name an end of a trait (happiness.<trait>.low, \
+             happiness.<trait>.high)"
+        );
+        assert_eq!(
+            error("columns: [happiness.courage.low]"),
+            "`happiness.courage.low`: unknown name `courage` (known: spending, work, family, \
+             solidarity, mood, daring)"
         );
         assert!(error("columns: [population]").starts_with("unknown column `population`"));
         assert_eq!(error("columns: []"), "a log needs at least one column");
     }
 
     #[test]
-    fn the_shipped_log_file_is_valid() {
+    fn a_genes_column_names_a_trait_and_what_to_measure() {
+        let text = "columns: [genes.work, genes.daring.low, genes.mood.high]";
+        let plan = LogPlan::read(text, &companies(), &laws()).unwrap();
+        assert_eq!(
+            plan.columns,
+            vec![
+                Column::Genes(Trait::Work, GeneMeasure::Average),
+                Column::Genes(Trait::Daring, GeneMeasure::Low),
+                Column::Genes(Trait::Mood, GeneMeasure::High),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_happiness_column_names_an_end_of_a_trait() {
+        let text = "columns: [happiness.work.low, happiness.daring.high, nation.happiness]";
+        let plan = LogPlan::read(text, &companies(), &laws()).unwrap();
+        assert_eq!(
+            plan.columns,
+            vec![
+                Column::Happiness(Trait::Work, GeneMeasure::Low),
+                Column::Happiness(Trait::Daring, GeneMeasure::High),
+                Column::Nation("happiness".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn genes_columns_describe_the_citizens_of_the_day() {
         let mut rng = StdRng::seed_from_u64(1);
-        let nation = crate::world::create_nation(20, &mut rng);
+        let nation = crate::world::create_nation(20, &mut rng, GeneRng::new(1));
+        let traits: Vec<f64> = nation
+            .citizens
+            .iter()
+            .map(|c| c.genome.trait_value(Trait::Work))
+            .collect();
+        let count = traits.len() as f64;
+        let value =
+            |measure| Column::Genes(Trait::Work, measure).value(&nation, &Report::default());
+
+        let average = traits.iter().sum::<f64>() / count;
+        let low = traits.iter().filter(|&&t| t <= -0.4).count() as f64 / count;
+        let high = traits.iter().filter(|&&t| t >= 0.4).count() as f64 / count;
+        assert_eq!(value(GeneMeasure::Average), average);
+        assert_eq!(value(GeneMeasure::Low), low);
+        assert_eq!(value(GeneMeasure::High), high);
+    }
+
+    #[test]
+    fn the_shipped_log_files_are_valid() {
+        let mut rng = StdRng::seed_from_u64(1);
+        let nation = crate::world::create_nation(20, &mut rng, GeneRng::default());
         let companies: Vec<String> = nation
             .companies
             .iter()
@@ -395,9 +549,15 @@ columns:
                 .into_iter()
                 .map(|law| law.name)
                 .collect();
-        let plan = LogPlan::read(include_str!("../logs/economie.yaml"), &companies, &laws).unwrap();
-        assert_eq!(plan.every, Every::Month);
-        assert!(plan.warnings.is_empty());
+        for (text, every) in [
+            (include_str!("../logs/economie.yaml"), Every::Month),
+            (include_str!("../logs/genome.yaml"), Every::Year),
+            (include_str!("../logs/bonheur.yaml"), Every::Month),
+        ] {
+            let plan = LogPlan::read(text, &companies, &laws).unwrap();
+            assert_eq!(plan.every, every);
+            assert!(plan.warnings.is_empty());
+        }
     }
 
     #[test]
@@ -421,7 +581,7 @@ columns:
     #[test]
     fn a_line_tells_what_happened_since_the_previous_one() {
         let mut rng = StdRng::seed_from_u64(1);
-        let mut nation = crate::world::create_nation(20, &mut rng);
+        let mut nation = crate::world::create_nation(20, &mut rng, GeneRng::default());
         let companies: Vec<String> = nation
             .companies
             .iter()

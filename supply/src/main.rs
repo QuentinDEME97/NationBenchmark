@@ -23,11 +23,11 @@ use rand::{SeedableRng, rngs::StdRng};
 use calendar::{DAYS_PER_YEAR, Day};
 use law::Legislation;
 use logs::{Log, LogPlan};
-use world::{BREAD, FIREWOOD, FLOUR, Nation, Rates, Report, WHEAT, item};
+use world::{BREAD, FIREWOOD, FLOUR, GeneRng, Nation, Rates, Report, Trait, WHEAT, item};
 
 // Settings of the simulation
 const YEARS: Day = 100;
-/// Every company has at least one employee: ten companies need a nation of some size
+/// Every company has at least one employee: eleven companies need a nation of some size
 const START_CITIZENS: usize = 60;
 /// Yearly interest rate of the central bank, for the bank and the State (0.02 = 2 %)
 const CENTRAL_BANK_RATE: f64 = 0.02;
@@ -70,13 +70,15 @@ fn main() {
         BANK_RATE * 100.0
     );
 
+    // The genes draw from their own generator: adding genes changes no other random event
     let mut rng = StdRng::seed_from_u64(seed);
-    let mut nation = world::create_nation(START_CITIZENS, &mut rng);
+    let mut nation = world::create_nation(START_CITIZENS, &mut rng, GeneRng::new(seed));
     nation.rates = Rates {
         central_bank: CENTRAL_BANK_RATE,
         bank: BANK_RATE,
     };
     let money_at_start = nation.total_money();
+    let genes_at_start = Trait::ALL.map(|t| nation.trait_average(t));
     let mut law_totals = vec![0.0; legislation.laws.len()];
 
     // What to write in a CSV file, and how often (optional)
@@ -85,7 +87,7 @@ fn main() {
         .map(|log_file| open_log(log_file, &law_file, seed, &nation, &legislation));
 
     println!(
-        "\nYear | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Treasury |  Money |   Debt |  Loans"
+        "\nYear | Pop | Births | Deaths | Starved | Cold | Workers | Wage | Bread | Flour | Wheat |  Wood | Evenings | Firms | Treasury |  Money |   Debt |  Loans"
     );
     let mut year = Report::default();
 
@@ -117,6 +119,9 @@ fn main() {
 
     println!("\nCompanies at the end:");
     for (c, company) in nation.companies.iter().enumerate() {
+        if company.closed {
+            continue;
+        }
         if company.is_bank() {
             println!(
                 "  {:<10} {} workers, wage {:.2}, lends at {:.1} % a year, owes the central bank {:.0}, money {:.0}",
@@ -130,8 +135,12 @@ fn main() {
             continue;
         }
         let item = item(company.output());
+        let owner = match company.owner {
+            Some(id) => format!(", owned by citizen {id}"),
+            None => String::new(),
+        };
         println!(
-            "  {:<10} {} workers, wage {:.2}, price {:.3} per {}, stock {:.0} {} of {}, money {:.0}, debt {:.0}",
+            "  {:<10} {} workers, wage {:.2}, price {:.3} per {}, stock {:.0} {} of {}, money {:.0}, debt {:.0}{owner}",
             company.factory.name,
             nation.workers_of(c),
             company.wage,
@@ -144,6 +153,9 @@ fn main() {
             company.debt
         );
     }
+    let founded = nation.companies.iter().filter(|c| c.is_private()).count();
+    let closed = nation.companies.iter().filter(|c| c.closed).count();
+    println!("Founded by citizens: {founded} companies, {closed} of them closed for good");
 
     let population = nation.citizens.len();
     if population > 0 {
@@ -159,6 +171,19 @@ fn main() {
             .sum::<u32>() as f64
             / population as f64;
         println!("\nPopulation: {population} ({children} children), average age {average_age:.1}");
+        println!(
+            "Happiness of the adults: {:+.2} on average",
+            nation.adults_happiness(|_| true)
+        );
+        println!("Genes, average of each trait from -1 to +1:");
+        for (t, at_start) in Trait::ALL.iter().zip(&genes_at_start) {
+            println!(
+                "  {:<10} {:+.2} at the start, {:+.2} at the end",
+                t.name(),
+                at_start,
+                nation.trait_average(*t)
+            );
+        }
     }
     // Money only appears when the central bank lends, and disappears when it is paid back
     println!(
@@ -244,7 +269,7 @@ fn fail(message: &str) -> ! {
 fn print_year(nation: &Nation, report: &Report, year: Day) {
     let prices = nation.prices();
     println!(
-        "{:>4} | {:>3} | {:>6} | {:>6} | {:>7} | {:>4} | {:>7} | {:>4.2} | {:>5.2} | {:>5.2} | {:>5.2} | {:>5.3} | {:>8.0} | {:>6.0} | {:>6.0} | {:>6.0}",
+        "{:>4} | {:>3} | {:>6} | {:>6} | {:>7} | {:>4} | {:>7} | {:>4.2} | {:>5.2} | {:>5.2} | {:>5.2} | {:>5.3} | {:>8.1} | {:>5} | {:>8.0} | {:>6.0} | {:>6.0} | {:>6.0}",
         year,
         nation.citizens.len(),
         report.births,
@@ -257,6 +282,8 @@ fn print_year(nation: &Nation, report: &Report, year: Day) {
         prices.get(&FLOUR).copied().unwrap_or(0.0),
         prices.get(&WHEAT).copied().unwrap_or(0.0),
         prices.get(&FIREWOOD).copied().unwrap_or(0.0),
+        f64::from(report.evenings) / DAYS_PER_YEAR as f64, // evenings at the inn, a day
+        nation.open_companies(),
         nation.treasury.balance,
         nation.total_money(),
         nation.state_debt,

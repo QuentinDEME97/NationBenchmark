@@ -5,7 +5,9 @@
 //! to the law engine.
 
 mod economy;
+mod enterprise;
 mod finance;
+mod genome;
 mod law_view;
 mod nation;
 mod people;
@@ -13,5 +15,6 @@ mod start;
 
 pub use economy::{BREAD, FIREWOOD, FLOUR, WHEAT, item};
 pub use finance::Rates;
+pub use genome::{GeneRng, Trait};
 pub use nation::{Nation, Report};
 pub use start::create_nation;

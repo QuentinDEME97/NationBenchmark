@@ -8,9 +8,12 @@
 # le dernier jour de chaque période. Sans every, une ligne par jour.
 #
 # columns : les noms des lois (nation.<nom>, price.<objet>, State.<nom>,
-# <entreprise>.<nom>), plus births, deaths, starved, cold et couples, comptés depuis
-# la ligne précédente, et law.<nom de la loi> : l'argent que la loi a déplacé depuis
-# la ligne précédente. Une loi absente du fichier de lois donne une colonne de zéros.
+# <entreprise>.<nom>), plus births, deaths, starved, cold, couples, evenings (les
+# soirées passées à l'auberge), founded et closed (les entreprises fondées par des
+# citoyens, et fermées pour de bon), comptés depuis la ligne précédente, et
+# law.<nom de la loi> : l'argent que la loi a déplacé depuis la ligne précédente. Une loi
+# absente du fichier de lois donne une colonne de zéros.
+# Les colonnes genes.<trait> décrivent le génome des citoyens (voir genome.yaml).
 
 every: month
 columns:
@@ -23,10 +26,21 @@ columns:
   - cold
   # Le travail et les prix
   - nation.workers
+  - farm.workers
+  - inn.workers
   - nation.unemployed
+  - nation.seekers
   - nation.wage
   - price.bread
   - price.firewood
+  - price.beer
+  # Les soirées passées à l'auberge
+  - evenings
+  # Les entreprises : ouvertes, dont privées, fondées et fermées depuis la ligne précédente
+  - nation.companies
+  - nation.private_companies
+  - founded
+  - closed
   # Où est l'argent
   - nation.money
   - nation.savings
@@ -40,6 +54,7 @@ columns:
   - mill B.money
   - bakery A.money
   - bakery B.money
+  - inn.money
   - woodcutter.money
   - sawmill.money
   - bank.money

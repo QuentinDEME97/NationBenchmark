@@ -1,0 +1,46 @@
+# Le génome des citoyens, une ligne par an.
+#
+# Lancement : cargo run --release -- laws/default.yaml 42 logs/genome.yaml
+# Le CSV s'écrit à côté de ce fichier : logs/genome_default_42.csv.
+#
+# Chaque trait va de -1 à +1. Il compte les allèles + moins les allèles -, sur ses
+# 10 allèles (5 gènes, chacun un allèle de la mère et un du père).
+#   genes.<trait>      : la moyenne du trait sur tous les citoyens. Elle vaut
+#                        2 × la fréquence des allèles + du trait, moins 1.
+#   genes.<trait>.low  : la part des citoyens à -0,4 ou moins (7 allèles - sur 10).
+#   genes.<trait>.high : la part des citoyens à +0,4 ou plus (7 allèles + sur 10).
+# Au départ, environ 17 % des citoyens sont à chaque bout d'un trait.
+#
+# Aucun gène ne change encore les comportements : les moyennes ne bougent qu'avec
+# le hasard des naissances, des décès et des mutations.
+# Les lois ne voient pas les gènes : ces noms n'existent que dans les logs.
+
+every: year
+columns:
+  - nation.population
+  - births
+  - deaths
+  # Dépense : radin (low) → consumériste (high)
+  - genes.spending
+  - genes.spending.low
+  - genes.spending.high
+  # Travail : fainéant → travailleur
+  - genes.work
+  - genes.work.low
+  - genes.work.high
+  # Famille : solitaire → familial
+  - genes.family
+  - genes.family.low
+  - genes.family.high
+  # Solidarité : individualiste → altruiste
+  - genes.solidarity
+  - genes.solidarity.low
+  - genes.solidarity.high
+  # Humeur : pessimiste → optimiste
+  - genes.mood
+  - genes.mood.low
+  - genes.mood.high
+  # Audace : prudent → entrepreneur
+  - genes.daring
+  - genes.daring.low
+  - genes.daring.high

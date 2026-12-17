@@ -7,7 +7,41 @@
 //! other companies, lends it at a higher rate, and lives on the difference.
 
 use super::nation::Nation;
-use crate::calendar::DAYS_PER_YEAR;
+use crate::calendar::{DAYS_PER_YEAR, Day};
+
+/// A loan for wages or inputs is paid back over a year.
+pub const LOAN_DAYS: Day = 365;
+/// A loan that founds a company is paid back over five years.
+pub const FOUNDING_LOAN_DAYS: Day = 5 * 365;
+/// An instalment not paid pushes the end of a loan back by a day (half of one by half a
+/// day), up to ten years after the loan was taken. Beyond, the company defaults.
+pub const MAX_LOAN_DAYS: Day = 10 * 365;
+/// The bank lends while a company's instalments stay under 35 % of its sales.
+pub const MAX_INSTALMENTS_SHARE: f64 = 0.35;
+
+/// A loan from the bank to a company, paid back a little every day until its end.
+#[derive(Clone, Debug)]
+pub struct Loan {
+    /// What is left to pay back
+    pub left: f64,
+    /// The day it was taken
+    pub start_day: Day,
+    /// The first day an instalment is due: later for a new farm, after its first harvest
+    pub first_due: Day,
+    /// The last day an instalment is due. What is not paid of an instalment pushes it
+    /// back: a whole instalment by a day, half of one by half a day.
+    pub end_day: f64,
+}
+
+impl Loan {
+    /// Today's instalment: what is left, shared over the days left until the end.
+    pub fn instalment(&self, today: Day) -> f64 {
+        if today < self.first_due {
+            return 0.0;
+        }
+        self.left / (self.end_day - today as f64 + 1.0).max(1.0)
+    }
+}
 
 /// Yearly interest rates, set at the top of `main.rs`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -43,37 +77,73 @@ impl Nation {
         self.money_destroyed += amount;
     }
 
-    /// Lends `amount` to a company, or as much as it may borrow: what it owes for its
-    /// own needs never goes beyond its cash reserve. A company borrows from the bank,
-    /// which borrows the same money from the central bank; the bank borrows from the
-    /// central bank. Returns the amount lent.
+    /// Lends `amount` to a company, or as much as the bank allows, to be paid back over a
+    /// year: its instalments must stay under 35 % of its sales. A company borrows from
+    /// the bank, which borrows the same money from the central bank. The bank itself
+    /// borrows from the central bank for its own needs, up to its cash reserve. Returns
+    /// the amount lent.
     pub fn lend(&mut self, company: usize, amount: f64) -> f64 {
         let Some(bank) = self.bank() else {
             return 0.0; // no bank, no loan
         };
-        let room = self.companies[company].cash_reserve() - self.own_debt(company);
+        let today = self.day;
+        let room = if company == bank {
+            self.companies[bank].cash_reserve() - self.bank_own_debt()
+        } else {
+            let lender = &self.companies[company];
+            let instalments = lender.instalments(today + 1);
+            (MAX_INSTALMENTS_SHARE * lender.revenue_ema - instalments) * LOAN_DAYS as f64
+        };
         let lent = amount.min(room);
         if lent <= 0.0 {
             return 0.0;
         }
         self.create_money(lent);
-        if company != bank {
-            self.companies[bank].debt += lent; // the bank borrows it from the central bank
+        if company == bank {
+            self.companies[bank].debt += lent;
+        } else {
+            self.give_loan(company, lent, today + 1, LOAN_DAYS);
         }
-        self.companies[company].debt += lent;
         self.companies[company].bank_account.balance += lent;
         lent
     }
 
-    /// What a company owes for its own needs. The bank's debt also pays for the loans
-    /// it made to the others: only what it owes beyond them counts.
-    fn own_debt(&self, company: usize) -> f64 {
-        let debt = self.companies[company].debt;
-        if self.companies[company].is_bank() {
-            (debt - self.loans()).max(0.0)
-        } else {
-            debt
+    /// What the bank owes for its own needs: its debt also pays for the loans it made to
+    /// the others, and only what it owes beyond them counts.
+    fn bank_own_debt(&self) -> f64 {
+        match self.bank() {
+            Some(bank) => (self.companies[bank].debt - self.loans()).max(0.0),
+            None => 0.0,
         }
+    }
+
+    /// Lends a new private company what its founder lacks, whatever its sales: it has
+    /// none yet. Paid back over five years from `first_due` (after its first harvest
+    /// for a farm). See enterprise.rs.
+    pub fn lend_to_found(&mut self, company: usize, amount: f64, first_due: Day) {
+        if self.bank().is_none() || amount <= 0.0 {
+            return; // no bank, no loan
+        }
+        self.create_money(amount);
+        self.give_loan(company, amount, first_due, FOUNDING_LOAN_DAYS);
+        self.companies[company].bank_account.balance += amount;
+    }
+
+    /// Records a loan of the bank to a company, paid back in `days` instalments from
+    /// `first_due`; the bank borrows the same money from the central bank.
+    fn give_loan(&mut self, company: usize, amount: f64, first_due: Day, days: Day) {
+        if let Some(bank) = self.bank() {
+            self.companies[bank].debt += amount;
+        }
+        let start_day = self.day;
+        let borrower = &mut self.companies[company];
+        borrower.debt += amount;
+        borrower.loans.push(Loan {
+            left: amount,
+            start_day,
+            first_due,
+            end_day: (first_due + days - 1) as f64,
+        });
     }
 
     /// The companies in the order they pay their debts: the bank last, so that it
@@ -89,8 +159,7 @@ impl Nation {
 
     /// Every evening, each company pays one day of interest: to the bank at the bank's
     /// rate, and the bank to the central bank at the central bank's rate. Interest a
-    /// company cannot pay is still owed: it is added to its debt, and the company
-    /// counts as one that could not pay (its price goes up, as for wages).
+    /// company cannot pay is still owed: it is added to its debt.
     pub fn pay_interest(&mut self) {
         let Some(bank) = self.bank() else {
             return;
@@ -103,69 +172,112 @@ impl Nation {
             };
             let due = self.companies[c].debt * rate / DAYS_PER_YEAR as f64;
             let paid = due.min(self.companies[c].bank_account.balance);
-            self.companies[c].bank_account.balance -= paid;
-            self.companies[c].debt += due - paid;
+            let company = &mut self.companies[c];
+            company.bank_account.balance -= paid;
+            company.debt += due - paid;
+            if let Some(loan) = company.loans.first_mut() {
+                loan.left += due - paid; // what it could not pay is borrowed
+            }
             if c == bank {
                 self.destroy_money(paid);
             } else {
                 self.companies[bank].bank_account.balance += paid;
             }
-            if paid < due {
-                self.companies[c].could_not_pay = true;
-            }
         }
     }
 
-    /// Debts come before dividends: every evening, each company pays back what it can
-    /// from its spare money (what it has beyond its cash reserve). The bank passes on
-    /// to the central bank at once what a company pays back: that money was the
-    /// central bank's. The bank pays back its own loans last, from its own spare money.
+    /// Debts come before dividends. Every evening, each company pays the day's instalment
+    /// of each loan from its money; what it cannot pay of an instalment pushes the end of
+    /// that loan back (see `Loan`). Then it pays back what it can from its spare money (what
+    /// it has beyond its cash reserve), loans not yet due aside. The bank passes on to the
+    /// central bank at once what a company pays back: that money was the central bank's.
+    /// The bank pays back its own loans last, from its own spare money.
     pub fn repay_debts(&mut self) {
         let Some(bank) = self.bank() else {
             return;
         };
+        let today = self.day;
         for c in self.debtors_in_order() {
-            let paid = self.companies[c].debt.min(self.companies[c].spare_money());
-            if paid <= 0.0 {
+            if c == bank {
+                let paid = self.companies[bank]
+                    .debt
+                    .min(self.companies[bank].spare_money());
+                if paid > 0.0 {
+                    self.companies[bank].debt -= paid;
+                    self.companies[bank].bank_account.balance -= paid;
+                    self.destroy_money(paid);
+                }
                 continue;
             }
-            self.companies[c].debt -= paid;
-            self.companies[c].bank_account.balance -= paid;
-            if c != bank {
-                self.companies[bank].debt -= paid; // passed on to the central bank
+            let mut paid_back = 0.0;
+            let company = &mut self.companies[c];
+            for loan in &mut company.loans {
+                let due = loan.instalment(today);
+                let paid = due.min(company.bank_account.balance);
+                loan.left -= paid;
+                company.bank_account.balance -= paid;
+                paid_back += paid;
+                if paid < due - 1e-9 {
+                    loan.end_day += (due - paid) / due;
+                    if loan.end_day > (loan.start_day + MAX_LOAN_DAYS) as f64 {
+                        company.defaulted = true;
+                    }
+                }
             }
-            self.destroy_money(paid);
+            // Spare money pays back the loans already due, the oldest first
+            let mut spare = company.spare_money();
+            for loan in company
+                .loans
+                .iter_mut()
+                .filter(|loan| today >= loan.first_due)
+            {
+                let paid = loan.left.min(spare);
+                loan.left -= paid;
+                company.bank_account.balance -= paid;
+                spare -= paid;
+                paid_back += paid;
+            }
+            company.loans.retain(|loan| loan.left > 1e-9);
+            company.debt = company.loans.iter().map(|loan| loan.left).sum();
+            self.companies[bank].debt -= paid_back; // passed on to the central bank
+            self.destroy_money(paid_back);
         }
     }
 
-    /// A company in trouble for a whole year goes bankrupt: its debt is wiped out.
-    /// The bank loses the loan, and the central bank wipes out what the bank owed it
-    /// for that loan: the money lent stays in the nation. The company starts again,
-    /// free of debt.
+    /// A company that cannot pay back a loan even ten years after taking it defaults. A
+    /// public company goes bankrupt: its debt is wiped out, and it starts again, free of
+    /// debt. A private company closes for good (see `close_company`). Either way the bank
+    /// loses the loans, and the central bank wipes out what the bank owed it for them:
+    /// the money lent stays in the nation.
     pub fn check_bankruptcies(&mut self) {
-        let Some(bank) = self.bank() else {
-            return;
-        };
         for c in 0..self.companies.len() {
-            if c == bank {
+            if !self.companies[c].defaulted || self.companies[c].closed {
                 continue;
             }
-            let company = &mut self.companies[c];
-            if company.in_trouble() {
-                company.days_in_trouble += 1;
+            if self.companies[c].is_private() {
+                self.close_company(c);
             } else {
-                company.days_in_trouble = 0;
-            }
-            if company.days_in_trouble >= DAYS_PER_YEAR as u32 {
+                let company = &mut self.companies[c];
                 let debt = company.debt;
                 company.debt = 0.0;
-                company.days_in_trouble = 0;
-                let bank = &mut self.companies[bank];
-                bank.debt = (bank.debt - debt).max(0.0);
+                company.loans.clear();
+                company.defaulted = false;
                 self.bankruptcies += 1;
-                self.debts_written_off += debt;
+                self.write_off(0.0, debt);
             }
         }
+    }
+
+    /// What the bank gets back from a company that fails, and what it loses. It passes
+    /// on to the central bank what it gets back, which destroys that money, and the
+    /// central bank wipes out what the bank owed it for the rest.
+    pub(super) fn write_off(&mut self, repaid: f64, wiped: f64) {
+        if let Some(bank) = self.bank() {
+            let bank = &mut self.companies[bank];
+            bank.debt = (bank.debt - repaid - wiped).max(0.0);
+        }
+        self.destroy_money(repaid);
+        self.debts_written_off += wiped;
     }
 
     /// The State borrows from the central bank, with no limit.
@@ -242,12 +354,30 @@ mod tests {
     }
 
     #[test]
-    fn a_company_borrows_no_more_than_its_reserve() {
-        let mut nation = nation_with_bank();
+    fn the_bank_lends_while_instalments_stay_under_35_percent_of_sales() {
+        let mut nation = nation_with_bank(); // the bakery sells 10 a day
 
-        assert_eq!(nation.lend(0, 100.0), 60.0);
+        // Instalments of 3.5 a day at most: 3.5 × 365 days
+        assert!((nation.lend(0, 2_000.0) - 1_277.5).abs() < 1e-9);
         assert_eq!(nation.lend(0, 1.0), 0.0);
-        assert!(nation.companies[0].in_trouble()); // it can borrow no more
+    }
+
+    #[test]
+    fn an_instalment_not_paid_pushes_back_the_end_of_the_loan() {
+        let mut nation = nation_with_bank();
+        nation.lend(0, 36.5); // over a year: 0.1 a day, from tomorrow
+        assert_eq!(nation.companies[0].loans[0].end_day, LOAN_DAYS as f64);
+
+        nation.companies[0].bank_account.balance = 0.0;
+        nation.day = 1;
+        nation.repay_debts();
+        assert_eq!(nation.companies[0].loans[0].end_day, LOAN_DAYS as f64 + 1.0);
+
+        nation.companies[0].bank_account.balance = 0.05; // half of the next one
+        nation.day = 2;
+        nation.repay_debts();
+        assert!((nation.companies[0].loans[0].end_day - (LOAN_DAYS as f64 + 1.5)).abs() < 1e-9);
+        assert!(!nation.companies[0].defaulted);
     }
 
     #[test]
@@ -274,7 +404,7 @@ mod tests {
         nation.pay_interest();
 
         assert!((nation.companies[0].debt - 36.51).abs() < 1e-9);
-        assert!(nation.companies[0].could_not_pay);
+        assert!((nation.companies[0].loans[0].left - 36.51).abs() < 1e-9);
     }
 
     #[test]
@@ -282,26 +412,28 @@ mod tests {
         let mut nation = nation_with_bank();
         nation.lend(0, 50.0); // it has 550, and keeps 60 in reserve
 
+        nation.day = 1; // the loan is due from the next day
         nation.repay_debts();
 
         assert_eq!(nation.companies[0].debt, 0.0);
-        assert_eq!(nation.companies[1].debt, 0.0);
-        assert_eq!(
-            nation.companies[0].bank_account.balance,
-            COMPANY_START_MONEY
-        );
-        assert_eq!(nation.money_destroyed, 50.0);
+        assert!(nation.companies[0].loans.is_empty());
+        assert!(nation.companies[1].debt.abs() < 1e-9);
+        let balance = nation.companies[0].bank_account.balance;
+        assert!((balance - COMPANY_START_MONEY).abs() < 1e-9);
+        assert!((nation.money_destroyed - 50.0).abs() < 1e-9);
     }
 
     #[test]
-    fn a_company_in_trouble_for_a_year_goes_bankrupt() {
+    fn a_company_that_cannot_pay_back_in_ten_years_goes_bankrupt() {
         let mut nation = nation_with_bank();
-        nation.lend(0, 60.0); // all it may borrow
+        nation.lend(0, 60.0);
         nation.companies[0].bank_account.balance = 0.0; // and nothing left
+        let loan = &mut nation.companies[0].loans[0];
+        loan.end_day = (loan.start_day + MAX_LOAN_DAYS) as f64; // pushed back as far as it goes
 
-        for _ in 0..DAYS_PER_YEAR {
-            nation.check_bankruptcies();
-        }
+        nation.day = 1;
+        nation.repay_debts(); // one more instalment it cannot pay
+        nation.check_bankruptcies();
 
         assert_eq!(nation.bankruptcies, 1);
         assert_eq!(nation.companies[0].debt, 0.0);

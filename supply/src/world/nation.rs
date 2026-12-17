@@ -1,16 +1,18 @@
 //! The nation: its citizens, its companies, the State's treasury, and one day of life.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rand::{Rng, rngs::StdRng, seq::IndexedRandom, seq::SliceRandom};
 
 use super::economy::{
-    BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
+    BEER, BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
     WAGE_DOWN, WAGE_UP, spoils_overnight,
 };
 use super::finance::Rates;
+use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
-    BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, FAMINE_BELOW, Gender, PREGNANCY_DAYS,
+    BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, FAMINE_BELOW, GRIEF_PARENT,
+    GRIEF_PARTNER_OR_CHILD, Gender, MAX_BEER_PER_EVENING, MIN_BEER_PER_EVENING, PREGNANCY_DAYS,
     Pregnancy, WOOD_PER_HOUSEHOLD, can_form_couple, daily_conception_chance,
 };
 use crate::calendar::{DAYS_PER_YEAR, Day, is_winter};
@@ -46,6 +48,8 @@ pub struct Nation {
     /// Companies gone bankrupt since day 0, and the debts this wiped out
     pub bankruptcies: u32,
     pub debts_written_off: f64,
+    /// Chance for the genes, apart from the world's (see genome.rs)
+    pub gene_rng: GeneRng,
 }
 
 /// What happened during a period: a day, a year, the time between two lines of a log.
@@ -57,6 +61,11 @@ pub struct Report {
     /// Deaths of citizens who were cold that day
     pub cold: u32,
     pub couples: u32,
+    /// Evenings spent at the inn: one for each citizen who drank there
+    pub evenings: u32,
+    /// Companies founded by citizens, and private companies closed for good
+    pub founded: u32,
+    pub closed: u32,
     /// Money moved by each law, in the order of the law file
     pub law_payments: Vec<f64>,
 }
@@ -69,6 +78,9 @@ impl Report {
         self.starved += other.starved;
         self.cold += other.cold;
         self.couples += other.couples;
+        self.evenings += other.evenings;
+        self.founded += other.founded;
+        self.closed += other.closed;
         self.add_law_payments(&other.law_payments);
     }
 
@@ -98,20 +110,26 @@ impl Nation {
         id
     }
 
-    /// Adds a citizen of the given age (in years), with no known parents.
-    pub fn add_citizen(&mut self, age: u32, gender: Gender, rng: &mut StdRng) {
+    /// Adds a citizen of the given age (in years), with no known parents and a random
+    /// genome.
+    pub fn add_citizen(&mut self, age: u32, gender: Gender) {
         let id = self.new_id();
         let birth_day = self.day - age as Day * DAYS_PER_YEAR;
-        self.citizens.push(Citizen::new(id, birth_day, gender, rng));
+        let mut citizen = Citizen::new(id, birth_day, gender);
+        citizen.genome = Genome::random(&mut self.gene_rng);
+        citizen.happiness = citizen.base_happiness();
+        self.citizens.push(citizen);
     }
 
-    /// Adds a newborn. A baby has no money of its own.
-    pub fn add_child(&mut self, mother_id: u32, father_id: u32, rng: &mut StdRng) {
+    /// Adds a newborn, with the genome drawn at conception. A baby has no money of its own.
+    pub fn add_child(&mut self, mother_id: u32, father_id: u32, genome: Genome, rng: &mut StdRng) {
         let id = self.new_id();
-        let mut child = Citizen::new(id, self.day, Gender::random(rng), rng);
+        let mut child = Citizen::new(id, self.day, Gender::random(rng));
         child.bank_account.balance = 0.0;
         child.mother_id = Some(mother_id);
         child.father_id = Some(father_id);
+        child.genome = genome;
+        child.happiness = child.base_happiness();
         self.citizens.push(child);
     }
 
@@ -124,10 +142,10 @@ impl Nation {
             .collect()
     }
 
-    /// The companies that make this item.
+    /// The open companies that make this item.
     pub fn producers_of(&self, item: u32) -> Vec<usize> {
         (0..self.companies.len())
-            .filter(|&c| self.companies[c].output() == item)
+            .filter(|&c| !self.companies[c].closed && self.companies[c].output() == item)
             .collect()
     }
 
@@ -176,7 +194,8 @@ impl Nation {
     pub fn prices(&self) -> HashMap<u32, f64> {
         // For each item: the sum of price × plan, the sum of plans, the lowest price
         let mut sums: HashMap<u32, (f64, f64, f64)> = HashMap::new();
-        for company in self.companies.iter().filter(|company| !company.is_bank()) {
+        let selling = |company: &&Company| !company.is_bank() && !company.closed;
+        for company in self.companies.iter().filter(selling) {
             let sum = sums
                 .entry(company.output())
                 .or_insert((0.0, 0.0, f64::INFINITY));
@@ -194,6 +213,11 @@ impl Nation {
                 (item, price)
             })
             .collect()
+    }
+
+    /// The price of bread today, as the citizens see it (0 without a bakery).
+    pub fn bread_price(&self) -> f64 {
+        self.prices().get(&BREAD).copied().unwrap_or(0.0)
     }
 
     /// Citizens who have a job.
@@ -222,6 +246,41 @@ impl Nation {
             .count()
     }
 
+    /// The average of a trait over the citizens, from -1 to +1 (0 with nobody left). It is
+    /// also 2 × the frequency of the trait's alleles up, minus 1.
+    pub fn trait_average(&self, t: Trait) -> f64 {
+        if self.citizens.is_empty() {
+            return 0.0;
+        }
+        let total: f64 = self.citizens.iter().map(|c| c.genome.trait_value(t)).sum();
+        total / self.citizens.len() as f64
+    }
+
+    /// The average happiness of the adults for whom the test is true (0 if there are none).
+    /// With every adult, it is the poll that the laws read as `nation.happiness`.
+    pub fn adults_happiness(&self, test: impl Fn(&Citizen) -> bool) -> f64 {
+        let today = self.day;
+        let happiness: Vec<f64> = self
+            .citizens
+            .iter()
+            .filter(|&c| c.is_adult(today) && test(c))
+            .map(|c| c.happiness)
+            .collect();
+        if happiness.is_empty() {
+            return 0.0;
+        }
+        happiness.iter().sum::<f64>() / happiness.len() as f64
+    }
+
+    /// The share of citizens for whom the test is true, from 0 to 1 (0 with nobody left).
+    pub fn share_of_citizens(&self, test: impl Fn(&Citizen) -> bool) -> f64 {
+        if self.citizens.is_empty() {
+            return 0.0;
+        }
+        let count = self.citizens.iter().filter(|&c| test(c)).count();
+        count as f64 / self.citizens.len() as f64
+    }
+
     /// All the money in the nation. Only the central bank creates money, when it lends,
     /// and destroys it, when it is paid back.
     pub fn total_money(&self) -> f64 {
@@ -232,6 +291,9 @@ impl Nation {
 
     /// One day in the life of the nation.
     pub fn run_day(&mut self, legislation: &Legislation, rng: &mut StdRng, report: &mut Report) {
+        let companies_at_dawn = self.companies.len();
+        let open_at_dawn = self.open_companies();
+
         // Work
         for company in &mut self.companies {
             company.start_day();
@@ -243,14 +305,19 @@ impl Nation {
         report.add_law_payments(&taxes);
         let taxes = self.heat_homes(legislation, rng);
         report.add_law_payments(&taxes);
+        let (taxes, evenings) = self.go_out(legislation, rng);
+        report.add_law_payments(&taxes);
+        report.evenings += evenings;
 
         // Evening: what the companies owe (wages, then interest), their prices and
-        // plans for tomorrow, then what they pay back on their debts (see finance.rs)
+        // plans for tomorrow, then what they pay back on their debts (see finance.rs),
+        // and the owners' share of the private companies' profits (see enterprise.rs)
         self.pay_wages(legislation);
         self.pay_interest();
         self.close_day();
         self.repay_debts();
         self.check_bankruptcies();
+        self.pay_owners();
 
         // The laws: taxes, benefits, dividends... whatever the law file says
         let moved = legislation.apply_payments(self);
@@ -265,21 +332,34 @@ impl Nation {
         report.deaths += deaths;
         report.starved += starved;
         report.cold += cold;
+
+        // Entrepreneurs found companies (see enterprise.rs)
+        self.found_companies(rng);
+        let founded = self.companies.len() - companies_at_dawn;
+        report.founded += founded as u32;
+        report.closed += (open_at_dawn + founded - self.open_companies()) as u32;
+
+        // How the day went (an indicator: it changes no behaviour yet)
+        self.update_happiness();
     }
 
     /// The labour market, every morning:
     /// 1. companies let go of the workers they no longer need, the most recent first,
     ///    when the law allows it;
     /// 2. unemployed adults, in random order, take the best paid open job;
-    /// 3. wages move for tomorrow: up where jobs stayed open, down where people still
-    ///    look for work.
+    /// 3. wages move for tomorrow: up where a job seeker turned a job down because it
+    ///    paid too little, down where people still look for work.
     fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) {
         let today = self.day;
-        let bread_price = self.prices()[&BREAD];
+        let bread_price = self.bread_price();
 
-        // Nobody works for less than the price of a bread (a behaviour, not a law),
-        // and a company offers at least the legal floor of all its workers
+        // Nobody works for less than the price of a bread (a behaviour, not a law; most
+        // ask for more, see `lowest_wage_accepted`), and a company offers at least the
+        // legal floor of all its workers
         for c in 0..self.companies.len() {
+            if self.companies[c].closed {
+                continue;
+            }
             let legal_minimum = self.legal_minimum_wage(legislation, c);
             let company = &mut self.companies[c];
             company.wage = company.wage.max(bread_price).max(legal_minimum);
@@ -289,13 +369,21 @@ impl Nation {
         //    A company may hire without money in hand: it pays in the evening, from its sales.
         let mut open_jobs = Vec::new();
         for c in 0..self.companies.len() {
+            if self.companies[c].closed {
+                open_jobs.push(0);
+                continue;
+            }
             let needed = self.companies[c].workers_needed(today);
+            let owner = self.companies[c].owner;
+            // The owner who works there is never let go
             let mut workers: Vec<usize> = (0..self.citizens.len())
-                .filter(|&i| self.citizens[i].employer == Some(c))
+                .filter(|&i| {
+                    self.citizens[i].employer == Some(c) && Some(self.citizens[i].id) != owner
+                })
                 .collect();
             workers.sort_by_key(|&i| std::cmp::Reverse(self.citizens[i].hired_day));
 
-            let mut extra = workers.len().saturating_sub(needed);
+            let mut extra = self.workers_of(c).saturating_sub(needed);
             for i in workers {
                 if extra == 0 {
                     break;
@@ -309,21 +397,31 @@ impl Nation {
             open_jobs.push(needed.saturating_sub(self.workers_of(c)));
         }
 
-        // 2. Unemployed adults take the best paid open job
+        // 2. Unemployed adults who look for work take the best paid open job, if it pays
+        //    them enough. A lazy citizen looks only once their savings run low.
         let mut seekers: Vec<usize> = (0..self.citizens.len())
-            .filter(|&i| self.citizens[i].is_adult(today) && self.citizens[i].employer.is_none())
+            .filter(|&i| self.citizens[i].is_seeking_work(today, bread_price))
             .collect();
         seekers.shuffle(rng);
         let mut still_seeking = 0;
+        let mut turned_down = vec![false; self.companies.len()];
         for i in seekers {
             let best_job = (0..self.companies.len())
                 .filter(|&c| open_jobs[c] > 0)
                 .max_by(|&a, &b| self.companies[a].wage.total_cmp(&self.companies[b].wage));
+            let accepted = self.citizens[i].lowest_wage_accepted(bread_price);
             match best_job {
-                Some(c) => {
+                Some(c) if self.companies[c].wage >= accepted => {
                     self.citizens[i].employer = Some(c);
                     self.citizens[i].hired_day = today;
                     open_jobs[c] -= 1;
+                }
+                // The best open job pays them too little, and so do all the others: they
+                // stay open, and their wages rise
+                Some(_) => {
+                    for c in 0..self.companies.len() {
+                        turned_down[c] |= open_jobs[c] > 0;
+                    }
                 }
                 None => still_seeking += 1,
             }
@@ -336,11 +434,12 @@ impl Nation {
         let best_wage = self
             .companies
             .iter()
-            .filter(|company| !company.is_bank())
+            .filter(|company| !company.is_bank() && !company.closed)
             .map(|company| company.wage)
             .fold(0.0, f64::max);
         for (c, company) in self.companies.iter_mut().enumerate() {
-            if open_jobs[c] > 0 {
+            // A job nobody applied for keeps its wage: a higher one would bring nobody
+            if turned_down[c] {
                 company.wage *= WAGE_UP;
             } else if still_seeking > 0 {
                 company.wage *= WAGE_DOWN;
@@ -363,10 +462,12 @@ impl Nation {
     fn legal_minimum_wage(&self, legislation: &Legislation, company: usize) -> f64 {
         let payer = EntityRef::Company(company);
         let today = self.day;
-        let has_workers = self.citizens.iter().any(|c| c.employer == Some(company));
+        let owner = self.companies[company].owner;
+        let is_employee = |c: &Citizen| c.employer == Some(company) && Some(c.id) != owner;
+        let has_workers = self.citizens.iter().any(is_employee);
         let floors = self.citizens.iter().filter_map(|citizen| {
             let person = EntityRef::Citizen(citizen.id);
-            if has_workers && citizen.employer == Some(company) {
+            if has_workers && is_employee(citizen) {
                 Some(legislation.minimum_payment(self, payer, person))
             } else if !has_workers && citizen.is_adult(today) {
                 Some(legislation.minimum_payment_if_hired(self, payer, person))
@@ -381,6 +482,9 @@ impl Nation {
     fn produce(&mut self) {
         let today = self.day;
         for c in 0..self.companies.len() {
+            if self.companies[c].closed {
+                continue;
+            }
             let workers = self.workers_of(c);
             self.companies[c].start_batches(today, workers);
             self.companies[c].finish_batches(today);
@@ -393,8 +497,13 @@ impl Nation {
     fn buy_inputs(&mut self, rng: &mut StdRng) {
         for buyer in 0..self.companies.len() {
             let recipe = self.companies[buyer].recipe().clone();
-            let planned = self.companies[buyer].planned_output * INPUT_STOCK_DAYS;
-            let batches = (planned / recipe.net_output()).ceil();
+            let batches = if recipe.season.is_some() {
+                // A farm buys, in its season, the seed of all the land it has not sown
+                self.companies[buyer].batches_wanted(self.day) as f64
+            } else {
+                let planned = self.companies[buyer].planned_output * INPUT_STOCK_DAYS;
+                (planned / recipe.net_output()).ceil()
+            };
 
             for (item, qty) in &recipe.inputs {
                 // Not from ourselves: our own seed or sourdough is not bought
@@ -436,6 +545,7 @@ impl Nation {
             self.companies[seller].sell(wanted.min(affordable), &mut wallet, f64::INFINITY);
         self.companies[buyer].bank_account = wallet;
         self.companies[buyer].inventory.add(item, bought);
+        self.companies[buyer].work_cost += bought * price; // what its goods will cost
         bought
     }
 
@@ -483,7 +593,7 @@ impl Nation {
             let max_price = if eater.is_hungry() {
                 f64::INFINITY
             } else {
-                eater.max_bread_price
+                eater.max_bread_price()
             };
             let payer = self.payer_index(index, &index_by_id);
 
@@ -583,20 +693,81 @@ impl Nation {
         collected
     }
 
-    /// Evening: unsold bread is thrown away, then each company adjusts its price and plan.
+    /// In the evening, every adult whose outing budget pays at least a demi of beer goes to
+    /// the inn, in random order, and drinks what the budget pays, up to a litre. Children
+    /// stay home, and so do the stingy. Returns the sales taxes collected, law by law, and
+    /// the number of evenings spent at the inn.
+    fn go_out(&mut self, legislation: &Legislation, rng: &mut StdRng) -> (Vec<f64>, u32) {
+        for citizen in &mut self.citizens {
+            citizen.went_out = false;
+        }
+        let today = self.day;
+        let bread_price = self.bread_price();
+        let inns = self.sellers_by_price(BEER, rng);
+
+        // The tax the law adds to the price of a litre of beer today, law by law, at each inn
+        let taxes: Vec<Vec<f64>> = inns
+            .iter()
+            .map(|&inn| legislation.sales_taxes(self, EntityRef::Company(inn)))
+            .collect();
+        let mut collected = vec![0.0; legislation.laws.len()];
+        let mut evenings = 0;
+
+        for index in random_order(self.citizens.len(), rng) {
+            let citizen = &self.citizens[index];
+            let budget = citizen.outing_budget(bread_price);
+            if !citizen.is_adult(today) || budget <= 0.0 {
+                continue;
+            }
+            if let Some(shop) = self.shop_for(&inns, rng) {
+                let tax: f64 = taxes[shop].iter().sum();
+                let litre = self.companies[inns[shop]].price + tax;
+                // As much as the budget pays, up to the most one drinks in an evening. A
+                // budget that does not pay a demi finds the beer too expensive.
+                let sold = self.companies[inns[shop]].sell_taxed(
+                    (budget / litre).min(MAX_BEER_PER_EVENING),
+                    &mut self.citizens[index].bank_account,
+                    budget / MIN_BEER_PER_EVENING,
+                    tax,
+                    &mut self.treasury,
+                );
+                for (total, tax) in collected.iter_mut().zip(&taxes[shop]) {
+                    *total += tax * sold;
+                }
+                if sold > 0.0 {
+                    self.citizens[index].went_out = true;
+                    evenings += 1;
+                }
+            }
+        }
+        (collected, evenings)
+    }
+
+    /// Evening: unsold bread is thrown away, then each company counts what it paid out
+    /// today and adjusts its price and plan.
     fn close_day(&mut self) {
         let today = self.day;
         let prices = self.prices();
-        for company in &mut self.companies {
-            if company.is_bank() {
-                continue; // the bank sells no goods: no price, no plan
+        let mut wages = vec![0.0; self.companies.len()];
+        for citizen in &self.citizens {
+            if let Some(c) = citizen.employer {
+                wages[c] += citizen.wage_today;
+            }
+        }
+        let daily_rate = self.rates.bank / DAYS_PER_YEAR as f64;
+        for (c, company) in self.companies.iter_mut().enumerate() {
+            if company.is_bank() || company.closed {
+                continue; // the bank sells no goods, a closed company neither: no price, no plan
             }
             let left = company.for_sale();
             let output = company.output();
             if spoils_overnight(output) {
                 company.inventory.stock.insert(output, 0.0);
+                company.stock_cost = 0.0; // thrown away: what it cost is lost
             }
             let unit_cost = company.recipe().unit_cost(&prices, company.wage);
+            let paid_today = wages[c] + company.debt * daily_rate + company.instalments(today);
+            company.count_costs(paid_today);
             company.adjust_market(today, left, unit_cost);
         }
         self.compete();
@@ -607,6 +778,9 @@ impl Nation {
     fn compete(&mut self) {
         for c in 0..self.companies.len() {
             let company = &self.companies[c];
+            if company.closed {
+                continue;
+            }
             let no_customer = company.last_demand == 0.0 && company.last_refused == 0;
             let rival_sold = self
                 .producers_of(company.output())
@@ -620,9 +794,10 @@ impl Nation {
         }
     }
 
-    /// Each worker gets their daily wage, and at least what the law requires.
-    /// A company short of money borrows what it lacks, as far as it may. If it still
-    /// cannot pay, the worker quits, and the company counts as one that could not pay.
+    /// Each worker gets their daily wage, and at least what the law requires. An owner
+    /// who works in their own company gets no wage.
+    /// A company short of money borrows what it lacks, as far as the bank lends. If it
+    /// still cannot pay, the worker quits.
     fn pay_wages(&mut self, legislation: &Legislation) {
         for citizen in &mut self.citizens {
             citizen.wage_today = 0.0;
@@ -630,6 +805,9 @@ impl Nation {
 
         for i in 0..self.citizens.len() {
             if let Some(c) = self.citizens[i].employer {
+                if self.companies[c].owner == Some(self.citizens[i].id) {
+                    continue; // the owner lives on the company's profits, not on a wage
+                }
                 let worker = EntityRef::Citizen(self.citizens[i].id);
                 let legal_minimum =
                     legislation.minimum_payment(self, EntityRef::Company(c), worker);
@@ -648,7 +826,6 @@ impl Nation {
                     self.citizens[i].wage_today = paid;
                 } else {
                     self.citizens[i].employer = None; // not paid: quits
-                    self.companies[c].could_not_pay = true;
                 }
             }
         }
@@ -662,25 +839,26 @@ impl Nation {
         for woman in &mut self.citizens {
             if let Some(pregnancy) = woman.pregnancy {
                 if pregnancy.due_day <= today {
-                    parents.push((woman.id, pregnancy.father_id));
+                    parents.push((woman.id, pregnancy.father_id, pregnancy.child_genome));
                     woman.pregnancy = None;
                     woman.fertile_from_day = today + BREASTFEEDING_DAYS;
                 }
             }
         }
 
-        for (mother_id, father_id) in &parents {
-            self.add_child(*mother_id, *father_id, rng);
+        for &(mother_id, father_id, genome) in &parents {
+            self.add_child(mother_id, father_id, genome, rng);
         }
         parents.len() as u32
     }
 
-    /// Women in a couple may get pregnant. Returns the number of new pregnancies.
+    /// Women in a couple may get pregnant. The child's genome is drawn then, from both
+    /// parents. Returns the number of new pregnancies.
     fn conceive(&mut self, rng: &mut StdRng) -> u32 {
         let today = self.day;
-        let mut count = 0;
+        let mut conceptions = Vec::new(); // (the mother's position, the father's id)
 
-        for woman in &mut self.citizens {
+        for (index, woman) in self.citizens.iter().enumerate() {
             let available = woman.gender == Gender::Female
                 && woman.pregnancy.is_none()
                 && today >= woman.fertile_from_day
@@ -688,19 +866,28 @@ impl Nation {
 
             if let Some(father_id) = woman.partner_id {
                 if available && rng.random_bool(daily_conception_chance(woman.age(today))) {
-                    let due_day = today + PREGNANCY_DAYS;
-                    woman.pregnancy = Some(Pregnancy { father_id, due_day });
-                    count += 1;
+                    conceptions.push((index, father_id));
                 }
             }
         }
-        count
+
+        for &(mother, father_id) in &conceptions {
+            // A partner is alive: a death leaves the other one single (see `bury`)
+            let father = self.citizens.iter().find(|c| c.id == father_id).unwrap();
+            let mother_genome = &self.citizens[mother].genome;
+            let child_genome = Genome::child(mother_genome, &father.genome, &mut self.gene_rng);
+            self.citizens[mother].pregnancy = Some(Pregnancy {
+                father_id,
+                due_day: today + PREGNANCY_DAYS,
+                child_genome,
+            });
+        }
+        conceptions.len() as u32
     }
 
     /// Single adults meet at random and may form a couple. Returns the number of new couples.
     fn form_couples(&mut self, rng: &mut StdRng) -> u32 {
         let today = self.day;
-        let bread_price = self.prices()[&BREAD];
         let mut women = Vec::new();
         let mut men = Vec::new();
 
@@ -719,7 +906,7 @@ impl Nation {
         let mut count = 0;
         for (&w, &m) in women.iter().zip(men.iter()) {
             let meets = rng.random_bool(COUPLE_CHANCE_PER_DAY);
-            if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today, bread_price) {
+            if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today) {
                 let woman_id = self.citizens[w].id;
                 let man_id = self.citizens[m].id;
                 self.citizens[w].partner_id = Some(man_id);
@@ -756,11 +943,49 @@ impl Nation {
         (dead_ids.len() as u32, starved, cold)
     }
 
-    /// Removes a dead citizen. The partner inherits, otherwise the children share.
-    /// With no heir, the money goes to the State, so that none is lost.
+    /// Every evening, each citizen's happiness moves towards how their day went.
+    fn update_happiness(&mut self) {
+        let today = self.day;
+        let bread_price = self.bread_price();
+        let parents: HashSet<u32> = self
+            .citizens
+            .iter()
+            .flat_map(|c| [c.mother_id, c.father_id])
+            .flatten()
+            .collect();
+        for citizen in &mut self.citizens {
+            let has_child = parents.contains(&citizen.id);
+            let score = citizen.daily_score(today, bread_price, has_child);
+            citizen.update_happiness(score);
+        }
+    }
+
+    /// The close relatives of the dead start grieving: their partner and their parents
+    /// more than their children.
+    fn mourn(&mut self, dead: &Citizen) {
+        for citizen in &mut self.citizens {
+            let lost_partner = dead.partner_id == Some(citizen.id);
+            let lost_child =
+                dead.mother_id == Some(citizen.id) || dead.father_id == Some(citizen.id);
+            let lost_parent =
+                citizen.mother_id == Some(dead.id) || citizen.father_id == Some(dead.id);
+            if lost_partner || lost_child {
+                citizen.grief += GRIEF_PARTNER_OR_CHILD;
+            } else if lost_parent {
+                citizen.grief += GRIEF_PARENT;
+            }
+        }
+    }
+
+    /// Removes a dead citizen, whose close relatives grieve. Their company, if they own
+    /// one, passes to an heir (see `pass_on_companies`). The partner inherits the money,
+    /// otherwise the children share. With no heir, the money goes to the State, so that
+    /// none is lost.
     fn bury(&mut self, id: u32) {
         let index = self.citizens.iter().position(|c| c.id == id).unwrap();
         let dead = self.citizens.remove(index);
+        self.mourn(&dead);
+        self.pass_on_companies(&dead);
         let money = dead.bank_account.balance;
 
         if let Some(partner_id) = dead.partner_id {
@@ -800,7 +1025,7 @@ mod tests {
 
     use super::*;
     use crate::world::economy::{
-        COMPANY_START_MONEY, FLOUR, Factory, LOGS, Recipe, START_WAGE, WATER,
+        COMPANY_START_MONEY, FLOUR, Factory, LOGS, Recipe, START_WAGE, WATER, WHEAT,
     };
     use crate::world::finance::Rates;
     use crate::world::start::create_nation;
@@ -883,18 +1108,49 @@ mod tests {
         sawmill
     }
 
+    /// Test inn: beer at 0.5 a litre, brewed from wheat and water, with 10 L in its cellar.
+    fn inn_company() -> Company {
+        let recipe = Recipe {
+            inputs: vec![(WHEAT, 5.0), (WATER, 25.0)],
+            outputs: vec![(BEER, 20.0)],
+            labor: 2.1,
+            days: 7,
+            season: None,
+        };
+        let mut inn = Company::new(
+            Factory {
+                name: "inn".to_string(),
+                recipes: vec![recipe],
+            },
+            0.5,
+            20.0,
+        );
+        inn.inventory.add(BEER, 10.0);
+        inn
+    }
+
     /// Gives the test bakery water and flour for 100 breads.
     fn stock_the_bakery(nation: &mut Nation) {
         nation.companies[0].inventory.add(WATER, 100.0);
         nation.companies[0].inventory.add(FLOUR, 100.0);
     }
 
-    /// Nation on day 0 with one couple aged 25, ids 1 (woman) and 2 (man), and a bakery.
+    /// A hard worker (+1 on Work), average on the other traits: takes a job that pays a
+    /// bread, and buys bread up to 1.75.
+    fn hard_worker() -> Genome {
+        Genome::default().with_trait(Trait::Work, true)
+    }
+
+    /// Nation on day 0 with one couple of hard workers aged 25, ids 1 (woman) and 2 (man),
+    /// and a bakery.
     fn nation_with_couple() -> Nation {
-        let mut rng = rng();
         let mut nation = Nation::new(1, "Test");
-        nation.add_citizen(25, Gender::Female, &mut rng);
-        nation.add_citizen(25, Gender::Male, &mut rng);
+        nation.add_citizen(25, Gender::Female);
+        nation.add_citizen(25, Gender::Male);
+        for citizen in &mut nation.citizens {
+            citizen.genome = hard_worker();
+            citizen.happiness = citizen.base_happiness();
+        }
         nation.citizens[0].partner_id = Some(2);
         nation.citizens[1].partner_id = Some(1);
         nation.companies.push(bread_company());
@@ -919,13 +1175,27 @@ mod tests {
     }
 
     #[test]
-    fn open_jobs_raise_the_wage() {
+    fn a_job_nobody_applies_for_keeps_its_wage() {
         let mut nation = nation_with_couple();
         nation.citizens.clear(); // nobody to hire
         nation.companies.push(water_company());
 
         nation.labor_market(&Legislation::none(), &mut rng());
 
+        assert_eq!(nation.companies[1].wage, START_WAGE);
+    }
+
+    #[test]
+    fn a_job_turned_down_for_its_wage_pays_more() {
+        let mut nation = nation_with_couple();
+        for citizen in &mut nation.citizens {
+            citizen.genome = Genome::default(); // asks 1.5 breads a day, and has savings
+        }
+        nation.companies.push(water_company()); // pays a bread
+
+        nation.labor_market(&Legislation::none(), &mut rng());
+
+        assert_eq!(nation.workers_of(1), 0);
         assert_eq!(nation.companies[1].wage, START_WAGE * WAGE_UP);
     }
 
@@ -1052,7 +1322,7 @@ mod tests {
         let mut nation = nation_with_couple(); // bread costs 1.0
         nation.companies[0].inventory.add(BREAD, 2.0);
         for citizen in &mut nation.citizens {
-            citizen.max_bread_price = 3.0; // both accept 1.2
+            citizen.genome = Genome::default().with_trait(Trait::Spending, true); // up to 3.75
         }
 
         let taxes = nation.buy_bread(&vat, &mut rng());
@@ -1073,7 +1343,7 @@ mod tests {
     }
 
     #[test]
-    fn unpaid_worker_quits_and_the_company_is_in_trouble() {
+    fn a_worker_the_company_cannot_pay_quits() {
         let mut nation = nation_with_couple(); // no bank: no loan
         nation.citizens[0].employer = Some(0);
         nation.citizens[1].employer = Some(0);
@@ -1084,7 +1354,6 @@ mod tests {
         assert_eq!(nation.citizens[0].employer, None);
         assert_eq!(nation.citizens[0].wage_today, 0.0);
         assert_eq!(nation.citizens[0].bank_account.balance, 100.0);
-        assert!(nation.companies[0].in_trouble());
     }
 
     #[test]
@@ -1112,6 +1381,39 @@ mod tests {
     }
 
     #[test]
+    fn a_job_seeker_turns_down_a_job_that_pays_too_little() {
+        let mut nation = nation_with_couple(); // the bakery pays 1.0: one bread
+        stock_the_bakery(&mut nation);
+        for citizen in &mut nation.citizens {
+            citizen.genome = Genome::default(); // asks for 1.5 breads
+        }
+
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.workers_of(0), 0);
+
+        nation.companies[0].wage = 1.5;
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.workers_of(0), 2);
+    }
+
+    #[test]
+    fn a_lazy_citizen_stays_home_while_their_savings_last() {
+        let mut nation = nation_with_couple(); // 100 in savings each
+        stock_the_bakery(&mut nation);
+        nation.citizens[0].genome = Genome::default().with_trait(Trait::Work, false);
+
+        nation.companies[0].wage = 2.0; // enough for both
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, None); // the lazy woman stays home
+        assert_eq!(nation.citizens[1].employer, Some(0));
+
+        nation.citizens[0].bank_account.balance = 5.0; // under 10 breads
+        nation.companies[0].wage = 2.0;
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, Some(0));
+    }
+
+    #[test]
     fn every_company_keeps_one_worker() {
         let mut nation = nation_with_couple(); // the bakery has nothing to bake with
 
@@ -1122,16 +1424,15 @@ mod tests {
 
     // ---------- Competition ----------
 
-    /// A nation of 40 citizens who accept any price up to 3.0, and two bakeries
+    /// A nation of 40 citizens who accept any price up to 3.75, and two bakeries
     /// with 100 breads each, at these prices.
     fn two_bakeries(prices: [f64; 2]) -> Nation {
-        let mut rng = rng();
         let mut nation = Nation::new(1, "Test");
         for _ in 0..40 {
-            nation.add_citizen(30, Gender::Female, &mut rng);
+            nation.add_citizen(30, Gender::Female);
         }
         for citizen in &mut nation.citizens {
-            citizen.max_bread_price = 3.0;
+            citizen.genome = Genome::default().with_trait(Trait::Spending, true);
         }
         for price in prices {
             let mut bakery = bread_company();
@@ -1198,8 +1499,8 @@ mod tests {
     fn households_are_couples_with_their_children() {
         let mut rng = rng();
         let mut nation = nation_with_couple(); // ids 1 and 2
-        nation.add_child(1, 2, &mut rng); // id 3
-        nation.add_citizen(30, Gender::Male, &mut rng); // id 4, single
+        nation.add_child(1, 2, Genome::default(), &mut rng); // id 3
+        nation.add_citizen(30, Gender::Male); // id 4, single
         let index_by_id = nation.index_by_id();
 
         let heads: Vec<u32> = (0..4)
@@ -1212,7 +1513,7 @@ mod tests {
     #[test]
     fn a_household_buys_one_day_of_wood_for_all_its_members() {
         let mut nation = nation_with_couple(); // day 0: the 1st of January
-        nation.add_child(1, 2, &mut rng());
+        nation.add_child(1, 2, Genome::default(), &mut rng());
         nation.companies.push(sawmill_company());
 
         nation.heat_homes(&Legislation::none(), &mut rng());
@@ -1245,12 +1546,82 @@ mod tests {
         assert!(nation.citizens.iter().all(|citizen| !citizen.cold));
     }
 
+    #[test]
+    fn an_owner_works_in_their_company_without_a_wage_and_is_never_let_go() {
+        let minimum_wage = laws(
+            "
+            - law: salaire minimum
+              rules:
+                - entity: Company
+                  pays_at_least: 5
+                  to: employees
+            ",
+        );
+        let mut nation = nation_with_couple(); // the bakery is company 0
+        nation.companies[0].owner = Some(1);
+        nation.citizens[0].employer = Some(0);
+        nation.citizens[1].employer = Some(0);
+
+        nation.pay_wages(&minimum_wage);
+        assert_eq!(nation.citizens[0].wage_today, 0.0); // the owner lives on the profits
+        assert_eq!(nation.citizens[1].wage_today, 5.0);
+
+        // Without flour the bakery needs one person: the employee goes, even though the
+        // owner came last
+        nation.day = 10;
+        nation.citizens[0].hired_day = 5;
+        nation.labor_market(&Legislation::none(), &mut rng());
+        assert_eq!(nation.citizens[0].employer, Some(0));
+        assert_eq!(nation.citizens[1].employer, None);
+    }
+
+    // ---------- Evenings at the inn ----------
+
+    #[test]
+    fn adults_drink_what_their_budget_pays_up_to_a_litre() {
+        let mut nation = nation_with_couple(); // bread at 1.0
+        nation.citizens[1].bank_account.balance = 60.0;
+        nation.add_child(1, 2, Genome::default(), &mut rng());
+        nation.citizens[2].bank_account.balance = 100.0;
+        nation.companies.push(inn_company()); // beer at 0.5 a litre
+
+        let (_, evenings) = nation.go_out(&Legislation::none(), &mut rng());
+
+        // At 0 on Spending, each spares 1 % of the savings above a cushion of 30 breads.
+        // The woman's 0.7 would pay 1.4 L: she stops at a litre. The man's 0.3 pays 0.6 L.
+        // The child stays home.
+        assert_eq!(evenings, 2);
+        let went_out: Vec<bool> = nation.citizens.iter().map(|c| c.went_out).collect();
+        assert_eq!(went_out, [true, true, false]);
+        assert!((nation.citizens[0].bank_account.balance - 99.5).abs() < 1e-9);
+        assert!((nation.citizens[1].bank_account.balance - 59.7).abs() < 1e-9);
+        assert!((nation.companies[1].inventory.get(BEER) - 8.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_budget_that_does_not_pay_a_demi_finds_the_beer_too_expensive() {
+        let mut nation = nation_with_couple(); // each spares 0.7 today
+        nation.citizens[1].genome = Genome::default().with_trait(Trait::Spending, false);
+        nation.companies.push(inn_company());
+        nation.companies[1].price = 3.0; // a demi costs 0.75
+
+        let (_, evenings) = nation.go_out(&Legislation::none(), &mut rng());
+
+        assert_eq!(evenings, 0);
+        // A sign to lower the price, but not from the stingy man, who spares nothing
+        assert_eq!(nation.companies[1].last_refused, 1);
+        for citizen in &nation.citizens {
+            assert!(!citizen.went_out);
+            assert_eq!(citizen.bank_account.balance, 100.0);
+        }
+    }
+
     // ---------- Births ----------
 
     #[test]
     fn newborn_has_parents_age_zero_and_no_money() {
         let mut nation = nation_with_couple();
-        nation.add_child(1, 2, &mut rng());
+        nation.add_child(1, 2, Genome::default(), &mut rng());
         let child = &nation.citizens[2];
 
         assert_eq!(child.id, 3);
@@ -1265,6 +1636,7 @@ mod tests {
         nation.citizens[0].pregnancy = Some(Pregnancy {
             father_id: 2,
             due_day: 10,
+            child_genome: Genome::default(),
         });
         nation.day = 10;
 
@@ -1282,6 +1654,7 @@ mod tests {
         nation.citizens[0].pregnancy = Some(Pregnancy {
             father_id: 2,
             due_day: 10,
+            child_genome: Genome::default(),
         });
         nation.day = 9;
 
@@ -1294,7 +1667,7 @@ mod tests {
         let mut rng = rng();
         let mut nation = nation_with_couple();
         nation.citizens[0].food_reserve = FAMINE_BELOW - 1.0;
-        nation.add_citizen(25, Gender::Female, &mut rng); // single
+        nation.add_citizen(25, Gender::Female); // single
 
         for day in 0..2000 {
             nation.day = day;
@@ -1316,12 +1689,110 @@ mod tests {
         assert_eq!(pregnancy.father_id, 2);
     }
 
+    // ---------- Genes ----------
+
+    #[test]
+    fn a_child_is_conceived_with_half_of_the_genes_of_each_parent() {
+        let mut rng = rng();
+        let mut nation = nation_with_couple();
+        nation.citizens[0].genome = Genome::uniform(true); // the mother: every allele up
+        nation.citizens[1].genome = Genome::uniform(false); // the father: every allele down
+
+        for day in 0..2000 {
+            nation.day = day;
+            nation.conceive(&mut rng);
+        }
+
+        // One allele up and one down in every gene: every trait at 0, unless a rare
+        // mutation moved it by one step
+        let pregnancy = nation.citizens[0].pregnancy.expect("should be pregnant");
+        for t in Trait::ALL {
+            assert!(pregnancy.child_genome.trait_value(t).abs() < 0.21);
+        }
+    }
+
+    #[test]
+    fn a_baby_has_the_genome_of_its_conception_even_if_its_father_died() {
+        let mut nation = nation_with_couple();
+        let genome = Genome::random(&mut GeneRng::new(7));
+        nation.citizens[0].pregnancy = Some(Pregnancy {
+            father_id: 2,
+            due_day: 10,
+            child_genome: genome,
+        });
+        nation.bury(2);
+        nation.day = 10;
+
+        nation.give_births(&mut rng());
+
+        let baby = nation.citizens.last().unwrap();
+        assert_eq!(baby.father_id, Some(2));
+        assert_eq!(baby.genome, genome);
+    }
+
+    #[test]
+    fn a_trait_is_averaged_over_all_the_citizens() {
+        let mut nation = nation_with_couple();
+        nation.citizens[0].genome = Genome::uniform(true); // every trait at +1
+        nation.citizens[1].genome = Genome::default(); // every trait at 0
+
+        assert_eq!(nation.trait_average(Trait::Daring), 0.5);
+        assert_eq!(
+            nation.share_of_citizens(|c| c.genome.is_high(Trait::Daring)),
+            0.5
+        );
+        assert_eq!(
+            nation.share_of_citizens(|c| c.genome.is_low(Trait::Daring)),
+            0.0
+        );
+    }
+
+    // ---------- Happiness ----------
+
+    #[test]
+    fn close_relatives_grieve_a_death() {
+        let mut nation = nation_with_couple(); // ids 1 and 2
+        nation.add_child(1, 2, Genome::default(), &mut rng()); // id 3
+
+        nation.bury(2); // the father
+        assert_eq!(nation.citizens[0].grief, GRIEF_PARTNER_OR_CHILD); // his partner
+        assert_eq!(nation.citizens[1].grief, GRIEF_PARENT); // his child
+
+        nation.bury(3); // then the child
+        assert_eq!(nation.citizens[0].grief, 2.0 * GRIEF_PARTNER_OR_CHILD);
+    }
+
+    #[test]
+    fn a_newborn_starts_at_the_level_of_their_mood() {
+        let mut nation = nation_with_couple();
+        let cheerful = Genome::default().with_trait(Trait::Mood, true);
+
+        nation.add_child(1, 2, cheerful, &mut rng());
+
+        assert_eq!(nation.citizens[2].happiness, 1.0);
+    }
+
+    #[test]
+    fn each_evening_happiness_moves_towards_how_the_day_went() {
+        let mut nation = nation_with_couple(); // jobless hard workers, in a couple
+        for citizen in &mut nation.citizens {
+            citizen.ate_today = true;
+        }
+
+        nation.update_happiness(); // fed (+1) but jobless (-1): a day worth 0
+        assert_eq!(nation.citizens[0].happiness, 0.0);
+
+        nation.citizens[0].employer = Some(0);
+        nation.update_happiness(); // fed and working: a day worth 2
+        assert!((nation.citizens[0].happiness - 2.0 / 30.0).abs() < 1e-12);
+    }
+
     // ---------- Food and deaths ----------
 
     #[test]
     fn richest_of_the_family_pays_for_bread() {
         let mut nation = nation_with_couple();
-        nation.add_child(1, 2, &mut rng());
+        nation.add_child(1, 2, Genome::default(), &mut rng());
         nation.citizens[1].bank_account.balance = 300.0; // the father is richer
         let index_by_id = nation.index_by_id();
 
@@ -1357,8 +1828,8 @@ mod tests {
     fn children_share_when_there_is_no_partner() {
         let mut rng = rng();
         let mut nation = nation_with_couple();
-        nation.add_child(1, 2, &mut rng);
-        nation.add_child(1, 2, &mut rng);
+        nation.add_child(1, 2, Genome::default(), &mut rng);
+        nation.add_child(1, 2, Genome::default(), &mut rng);
 
         nation.bury(2); // the father dies: the mother inherits 100
         nation.bury(1); // then the mother: her 200 go to the two children
@@ -1374,9 +1845,8 @@ mod tests {
 
     #[test]
     fn without_heir_the_state_inherits() {
-        let mut rng = rng();
         let mut nation = nation_with_couple();
-        nation.add_citizen(30, Gender::Male, &mut rng); // single, no children
+        nation.add_citizen(30, Gender::Male); // single, no children
 
         nation.bury(3);
 
@@ -1389,7 +1859,7 @@ mod tests {
     /// the central bank lends, and only disappears when it is paid back.
     fn check_money_only_moves_through_the_central_bank(legislation: &Legislation, years: Day) {
         let mut rng = rng();
-        let mut nation = create_nation(60, &mut rng);
+        let mut nation = create_nation(60, &mut rng, GeneRng::default());
         nation.rates = Rates {
             central_bank: 0.02,
             bank: 0.05,

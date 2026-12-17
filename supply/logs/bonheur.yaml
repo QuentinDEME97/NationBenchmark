@@ -1,0 +1,51 @@
+# Le bonheur des citoyens, une ligne par mois.
+#
+# Lancement : cargo run --release -- laws/default.yaml 42 logs/bonheur.yaml
+# Le CSV s'écrit à côté de ce fichier : logs/bonheur_default_42.csv.
+#
+# Chaque soir, un citoyen reçoit une note du jour :
+#   -2 s'il a faim, sinon +1 s'il a mangé ;
+#   -1 s'il a eu froid ;
+#   pour un adulte, + ou - son trait Travail selon qu'il a un emploi ou non,
+#   + ou - son trait Famille selon qu'il vit en couple ou seul,
+#   et la moitié de Famille en plus s'il a un enfant en vie ;
+#   pour un adulte dépensier (Dépense au-dessus de 0), + son trait Dépense un soir où il
+#   a bu à l'auberge, - son trait Dépense un soir à la maison ;
+#   pour un radin, jusqu'à + son avarice (-Dépense) quand son épargne atteint 30 pains ;
+#   moins son deuil : 2 à la mort d'un conjoint ou d'un enfant, 1 pour un parent,
+#   qui fond de moitié en 69 jours.
+# Chaque jour, son bonheur fait un trentième du chemin vers son trait Humeur plus
+# cette note.
+#
+# nation.happiness : le bonheur moyen des adultes. Les lois le voient, comme un sondage.
+# happiness.<trait>.low, happiness.<trait>.high : le bonheur moyen des adultes à -0,4
+# ou moins, à +0,4 ou plus sur ce trait. Seuls les logs le voient.
+#
+# evenings : les soirées passées à l'auberge depuis la ligne précédente.
+#
+# Le bonheur ne change encore aucun comportement.
+
+every: month
+columns:
+  - nation.population
+  - nation.happiness
+  - births
+  - deaths
+  - starved
+  - cold
+  - nation.unemployed
+  - nation.seekers
+  - price.bread
+  - evenings
+  # Travail : les fainéants (low) et les travailleurs (high)
+  - happiness.work.low
+  - happiness.work.high
+  # Famille : les solitaires et les familiaux
+  - happiness.family.low
+  - happiness.family.high
+  # Dépense : les radins et les consuméristes
+  - happiness.spending.low
+  - happiness.spending.high
+  # Humeur : les pessimistes et les optimistes
+  - happiness.mood.low
+  - happiness.mood.high

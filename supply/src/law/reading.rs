@@ -470,8 +470,8 @@ mod tests {
                     - entity: Company
                       pays: 1
                       to: employes",
-                "law \"L\", rule 1: unknown relation `employes` (known: employees, employer, children, \
-                 parents, partner, citizens, adults, companies, State)",
+                "law \"L\", rule 1: unknown relation `employes` (known: employees, owner, employer, \
+                 children, parents, partner, citizens, adults, companies, State)",
             ),
             (
                 "
@@ -499,7 +499,7 @@ mod tests {
                       makes: [bread, cake]
                       pays: 1
                       to: State",
-                "law \"L\", rule 1: unknown item `cake` in makes (known: bread, flour, wheat, water, salt, logs, firewood)",
+                "law \"L\", rule 1: unknown item `cake` in makes (known: bread, flour, wheat, water, salt, logs, firewood, beer)",
             ),
             (
                 "
@@ -566,7 +566,7 @@ mod tests {
                       to: employees
                       if: target.salary > 0",
                 "law \"L\", rule 1: in `if: target.salary > 0`: a Citizen has no `salary` (it has: age, \
-                 adult, savings, wage, employed, days_employed, hungry, cold, employer, children, parents, partner)",
+                 adult, savings, wage, employed, seeking, days_employed, hungry, cold, employer, children, parents, partner)",
             ),
             (
                 "
@@ -576,7 +576,7 @@ mod tests {
                       pays: price.butter
                       to: State",
                 "law \"L\", rule 1: in `pays: price.butter`: unknown item `butter` in price.butter \
-                 (known: bread, flour, wheat, water, salt, logs, firewood)",
+                 (known: bread, flour, wheat, water, salt, logs, firewood, beer)",
             ),
             (
                 "
