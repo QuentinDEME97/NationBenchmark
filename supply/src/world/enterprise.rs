@@ -394,6 +394,8 @@ impl Nation {
             let share = company.spare_money() * OWNER_SHARE;
             company.bank_account.balance -= share;
             self.citizens[index].bank_account.balance += share;
+            self.citizens[index].income += share;
+            self.accounts.owners_share += share;
         }
     }
 

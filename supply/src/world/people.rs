@@ -152,6 +152,11 @@ pub struct Citizen {
     pub happiness: f64,
     /// Grief for a close relative who died. It fades a little every day.
     pub grief: f64,
+    /// Disposable income received since the 1st of January: wages, the owner's share,
+    /// law payments received less law payments made (see accounts.rs)
+    pub income: f64,
+    /// True once the citizen has formed a couple: a later one is not a first union
+    pub partnered_before: bool,
 }
 
 impl Citizen {
@@ -177,6 +182,8 @@ impl Citizen {
             went_out: false,
             happiness: 0.0,
             grief: 0.0,
+            income: 0.0,
+            partnered_before: false,
         }
     }
 

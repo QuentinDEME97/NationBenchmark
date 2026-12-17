@@ -223,6 +223,9 @@ impl World for Nation {
                 .count() as f64,
             "year" => year_of(today) as f64,
             "winter" => truth(is_winter(today)),
+            // The statistics of the last year closed, and today's unemployment
+            "gdp_per_capita" | "inflation" | "unemployment_rate" | "budget_balance"
+            | "public_debt_ratio" => self.statistic(name),
             _ => 0.0,
         }
     }
@@ -244,6 +247,7 @@ impl World for Nation {
         if let Some(account) = self.account_mut(to) {
             account.balance += paid;
         }
+        self.count_transfer(from, to, paid);
         paid
     }
 

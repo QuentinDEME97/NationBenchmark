@@ -427,6 +427,29 @@ mod tests {
     }
 
     #[test]
+    fn laws_see_five_statistics_of_the_year_and_not_the_others() {
+        let laws = read_laws(
+            "- law: relance
+  rules:
+    - entity: State
+      pays: nation.gdp_per_capita * 0.01
+      to: citizens
+      if: nation.unemployment_rate > 0.1 and nation.inflation < 0.05 and nation.budget_balance > -0.03 and nation.public_debt_ratio < 0.6",
+        );
+        assert!(laws.is_ok());
+
+        let error = error(
+            "
+            - law: L
+              rules:
+                - entity: State
+                  pays: nation.gini_income
+                  to: citizens",
+        );
+        assert!(error.contains("unknown name `gini_income`"), "{error}");
+    }
+
+    #[test]
     fn a_merger_rule_is_read() {
         let laws = read_laws(
             "- law: fusion

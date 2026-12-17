@@ -26,6 +26,10 @@
 //! public company).
 //! `law.<law name>` is the money a law moved since the previous line.
 //!
+//! The logs also read every statistic of the year (see `world/accounts.rs`), as
+//! `nation.<name>`: GDP, prices, employment, inequality, public finances, demography.
+//! The laws see only five of them.
+//!
 //! The logs also see what the laws cannot: the genes. `genes.<trait>` is the average of
 //! a trait over the citizens, from -1 to +1; `genes.<trait>.low` and `genes.<trait>.high`
 //! are the shares of citizens at -0.4 or less and at +0.4 or more (see genome.rs).
@@ -40,7 +44,7 @@ use serde::Deserialize;
 
 use crate::calendar::{Day, Every, year_of};
 use crate::law::{EntityKind, EntityRef, ITEMS, NATION_FIELDS, World, entity_value};
-use crate::world::{Nation, Report, Trait};
+use crate::world::{Nation, Report, STATISTICS, Trait};
 
 /// Names that count what happened since the previous line.
 const COUNTS: [&str; 11] = [
@@ -70,6 +74,8 @@ struct LogText {
 enum Column {
     /// `nation.population`: a number about the whole nation
     Nation(String),
+    /// `nation.gdp`, `nation.gini_income`: a statistic of the year that only the logs read
+    Statistic(String),
     /// `price.bread`: the price of an item
     Price(String),
     /// `State.debt`, `bakery A.price`: a number about the State or a company
@@ -152,7 +158,19 @@ fn read_column(name: &str, companies: &[String], laws: &[String]) -> Result<Colu
         return Ok(Column::Law(laws.iter().position(|known| known == law)));
     }
     if let Some(field) = name.strip_prefix("nation.") {
-        check(name, field, &NATION_FIELDS)?;
+        if STATISTICS.contains(&field) && !NATION_FIELDS.contains(&field) {
+            return Ok(Column::Statistic(field.to_string()));
+        }
+        let known: Vec<&str> = NATION_FIELDS
+            .iter()
+            .chain(
+                STATISTICS
+                    .iter()
+                    .filter(|name| !NATION_FIELDS.contains(name)),
+            )
+            .copied()
+            .collect();
+        check(name, field, &known)?;
         return Ok(Column::Nation(field.to_string()));
     }
     if let Some(item) = name.strip_prefix("price.") {
@@ -248,6 +266,7 @@ impl Column {
         let world: &dyn World = nation;
         match self {
             Column::Nation(name) => world.nation(name),
+            Column::Statistic(name) => nation.statistic(name),
             Column::Price(item) => world.price(item),
             Column::Entity(entity, name) => entity_value(world, *entity, name),
             Column::Count(name) => f64::from(match *name {
@@ -452,11 +471,17 @@ columns:
             error("every: monthly\ncolumns: [births]"),
             "unknown period `monthly` (known: day, week, month, year)"
         );
-        assert_eq!(
-            error("columns: [nation.people]"),
-            "`nation.people`: unknown name `people` (known: population, adults, children, \
-             unemployed, seekers, workers, wage, money, savings, loans, happiness, companies, \
-             private_companies, year, winter)"
+        // The known names: the laws' ones, then the statistics only the logs read
+        let unknown = error("columns: [nation.people]");
+        assert!(
+            unknown.starts_with(
+                "`nation.people`: unknown name `people` (known: population, adults, children,"
+            ),
+            "{unknown}"
+        );
+        assert!(
+            unknown.contains("public_debt_ratio, gdp, real_gdp"),
+            "{unknown}"
         );
         assert_eq!(
             error("columns: [price.cake]"),
@@ -569,6 +594,7 @@ columns:
             (include_str!("../logs/economie.yaml"), Every::Month),
             (include_str!("../logs/genome.yaml"), Every::Year),
             (include_str!("../logs/bonheur.yaml"), Every::Month),
+            (include_str!("../logs/annuel.yaml"), Every::Year),
         ] {
             let plan = LogPlan::read(text, &companies, &laws).unwrap();
             assert_eq!(plan.every, every);

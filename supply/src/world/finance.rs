@@ -256,6 +256,7 @@ impl Nation {
             if !self.companies[c].defaulted || self.companies[c].closed {
                 continue;
             }
+            self.accounts.failures += 1.0;
             if self.companies[c].is_private() {
                 self.close_company(c);
             } else {
@@ -302,6 +303,7 @@ impl Nation {
             }
             self.treasury.balance -= due;
             self.destroy_money(due);
+            self.accounts.state_interest += due;
             self.state_interest_due = 0.0;
         }
     }

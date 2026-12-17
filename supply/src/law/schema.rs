@@ -202,8 +202,10 @@ pub const ITEMS: [&str; 8] = [
     "bread", "flour", "wheat", "water", "salt", "logs", "firewood", "beer",
 ];
 
-/// Numbers about the whole nation: `nation.population`.
-pub const NATION_FIELDS: [&str; 15] = [
+/// Numbers about the whole nation: `nation.population`. The last five are statistics of
+/// the last year closed (today's for unemployment): see `world/accounts.rs`, whose other
+/// statistics only the logs read.
+pub const NATION_FIELDS: [&str; 20] = [
     "population",
     "adults",
     "children",
@@ -219,6 +221,11 @@ pub const NATION_FIELDS: [&str; 15] = [
     "private_companies",
     "year",
     "winter",
+    "gdp_per_capita",
+    "inflation",
+    "unemployment_rate",
+    "budget_balance",
+    "public_debt_ratio",
 ];
 
 /// The sales that `adds_to_price` can tax: what a company sells to citizens,

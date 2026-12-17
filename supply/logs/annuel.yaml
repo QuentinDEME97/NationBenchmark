@@ -1,0 +1,77 @@
+# Les statistiques de la nation, année par année, définies comme celles des instituts :
+# comptabilité nationale de l'ONU, chômage du BIT, prix et inégalités de l'INSEE,
+# démographie de l'INED, finances publiques de Maastricht (voir src/world/accounts.rs).
+# Chaque ligne donne les chiffres de l'année qui se termine ; le chômage, l'emploi et
+# les salaires sont ceux du 31 décembre.
+#
+# Lancement : cargo run --release -- laws/default.yaml 42 logs/annuel.yaml
+# Le CSV s'écrit à côté de ce fichier : logs/annuel_default_42.csv. Le rapport HTML le
+# lit, avec ceux des autres graines :
+# cargo run --release --bin rapport -- logs/annuel_default_*.csv
+#
+# Les taux sont des fractions (0.02 pour 2 %). Natalité, mortalité et mortalité
+# infantile sont pour 1 000. Les prix et l'argent sont en monnaie de la nation.
+
+every: year
+columns:
+  # Population
+  - nation.population
+  - nation.children
+  - births
+  - deaths
+  - starved
+  - nation.birth_rate
+  - nation.death_rate
+  - nation.infant_mortality
+  - nation.life_expectancy
+  - nation.fertility
+  - nation.union_age
+  # Production et prix
+  - nation.gdp
+  - nation.real_gdp
+  - nation.gdp_growth
+  - nation.gdp_per_capita
+  - nation.gdp_per_capita_breads
+  - nation.wage_share
+  - nation.cpi
+  - nation.inflation
+  - price.bread
+  - price.wheat
+  - price.firewood
+  - price.beer
+  # Monnaie et crédit
+  - nation.money_supply
+  - nation.money_velocity
+  - nation.real_interest_rate
+  - nation.credit_ratio
+  # Travail et niveau de vie
+  - nation.unemployment_rate
+  - nation.employment_rate
+  - nation.wage
+  - nation.median_wage
+  - nation.real_wage
+  - nation.welfare_ratio
+  - nation.disposable_income
+  - nation.gini_income
+  - nation.gini_wealth
+  - nation.poverty_rate
+  - nation.food_insecurity
+  - nation.undernourishment
+  - nation.happiness
+  # L'État
+  - nation.tax_ratio
+  - nation.budget_balance
+  - nation.public_debt_ratio
+  - State.debt
+  - State.treasury
+  # Les entreprises
+  - nation.companies
+  - nation.private_companies
+  - founded
+  - closed
+  - abandoned
+  - taken_over
+  - merged
+  - nation.firm_creation_rate
+  - nation.firm_failure_rate
+  - nation.wheat_stock_days

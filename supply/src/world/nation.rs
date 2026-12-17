@@ -1,12 +1,13 @@
 //! The nation: its citizens, its companies, the State's treasury, and one day of life.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use rand::{Rng, rngs::StdRng, seq::IndexedRandom, seq::SliceRandom};
 
+use super::accounts::{Accounts, Statistics};
 use super::economy::{
     BEER, BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
-    WAGE_DOWN, WAGE_UP, spoils_overnight,
+    WAGE_DOWN, WAGE_UP, WHEAT, spoils_overnight,
 };
 use super::finance::Rates;
 use super::genome::{GeneRng, Genome, Trait};
@@ -50,6 +51,12 @@ pub struct Nation {
     pub debts_written_off: f64,
     /// Chance for the genes, apart from the world's (see genome.rs)
     pub gene_rng: GeneRng,
+    /// The flows of the year so far, and the figures of the last year closed (see
+    /// accounts.rs)
+    pub accounts: Accounts,
+    pub statistics: Statistics,
+    /// The flows of the last years closed, for the demography (see `DEMOGRAPHY_YEARS`)
+    pub past_years: VecDeque<Accounts>,
 }
 
 /// What happened during a period: a day, a year, the time between two lines of a log.
@@ -321,7 +328,9 @@ impl Nation {
         // Evening: what the companies owe (wages, then interest), their prices and
         // plans for tomorrow, then what they pay back on their debts (see finance.rs),
         // and the owners' share of the private companies' profits (see enterprise.rs)
-        report.abandoned += self.pay_wages(legislation);
+        let abandoned = self.pay_wages(legislation);
+        report.abandoned += abandoned;
+        self.accounts.failures += f64::from(abandoned);
         self.pay_interest();
         self.close_day();
         self.repay_debts();
@@ -349,11 +358,18 @@ impl Nation {
         report.merged += merged;
         let founded = self.companies.len() - companies_at_dawn;
         report.founded += founded as u32;
+        self.accounts.founded += founded as f64;
         let gone = open_at_dawn + founded - self.open_companies();
         report.closed += gone as u32 - merged;
 
         // How the day went (an indicator: it changes no behaviour yet)
         self.update_happiness();
+
+        // The statistics: the day counts in the year, and the last day closes it
+        self.observe_day();
+        if (self.day + 1) % DAYS_PER_YEAR == 0 {
+            self.close_year();
+        }
     }
 
     /// The labour market, every morning:
@@ -567,6 +583,9 @@ impl Nation {
         self.companies[buyer].bank_account = wallet;
         self.companies[buyer].inventory.add(item, bought);
         self.companies[buyer].work_cost += bought * price; // what its goods will cost
+        if item == WHEAT {
+            self.accounts.wheat_bought += bought;
+        }
         bought
     }
 
@@ -621,6 +640,7 @@ impl Nation {
             let mut sold = 0.0;
             if let Some(shop) = self.shop_for(&bakeries, rng) {
                 let tax: f64 = taxes[shop].iter().sum();
+                let price = self.companies[bakeries[shop]].price + tax;
                 sold = self.companies[bakeries[shop]].sell_taxed(
                     1.0,
                     &mut self.citizens[payer].bank_account,
@@ -631,6 +651,7 @@ impl Nation {
                 for (total, tax) in collected.iter_mut().zip(&taxes[shop]) {
                     *total += tax * sold;
                 }
+                self.accounts.count_purchase(BREAD, sold, price, tax);
             }
             self.citizens[index].live_one_day(sold >= 1.0);
         }
@@ -641,7 +662,7 @@ impl Nation {
     /// partner, and their children who are not adults yet. In a couple, the head is the
     /// one with the smaller id. A child lives with their mother, or else their father;
     /// an orphan child lives alone.
-    fn household_head(&self, index: usize, index_by_id: &HashMap<u32, usize>) -> u32 {
+    pub(super) fn household_head(&self, index: usize, index_by_id: &HashMap<u32, usize>) -> u32 {
         let citizen = &self.citizens[index];
         if citizen.is_adult(self.day) {
             return match citizen.partner_id {
@@ -669,14 +690,8 @@ impl Nation {
         }
         let sawmills = self.sellers_by_price(FIREWOOD, rng);
 
-        // Gather the households (in the order of their head's id, then shuffled)
-        let index_by_id = self.index_by_id();
-        let mut households: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
-        for index in 0..self.citizens.len() {
-            let head = self.household_head(index, &index_by_id);
-            households.entry(head).or_default().push(index);
-        }
-        let mut households: Vec<Vec<usize>> = households.into_values().collect();
+        // The households, in the order of their head's id, then shuffled
+        let mut households = self.households();
         households.shuffle(rng);
 
         // The tax the law adds to the price of firewood today, law by law, at each sawmill
@@ -696,6 +711,7 @@ impl Nation {
             let mut sold = 0.0;
             if let Some(shop) = self.shop_for(&sawmills, rng) {
                 let tax: f64 = taxes[shop].iter().sum();
+                let price = self.companies[sawmills[shop]].price + tax;
                 sold = self.companies[sawmills[shop]].sell_taxed(
                     WOOD_PER_HOUSEHOLD,
                     &mut self.citizens[payer].bank_account,
@@ -706,6 +722,7 @@ impl Nation {
                 for (total, tax) in collected.iter_mut().zip(&taxes[shop]) {
                     *total += tax * sold;
                 }
+                self.accounts.count_purchase(FIREWOOD, sold, price, tax);
             }
             for member in members {
                 self.citizens[member].cold = sold < WOOD_PER_HOUSEHOLD;
@@ -755,6 +772,7 @@ impl Nation {
                 for (total, tax) in collected.iter_mut().zip(&taxes[shop]) {
                     *total += tax * sold;
                 }
+                self.accounts.count_purchase(BEER, sold, litre, tax);
                 if sold > 0.0 {
                     self.citizens[index].went_out = true;
                     evenings += 1;
@@ -853,6 +871,8 @@ impl Nation {
                     self.companies[c].bank_account.balance -= paid;
                     self.citizens[i].bank_account.balance += paid;
                     self.citizens[i].wage_today = paid;
+                    self.citizens[i].income += paid;
+                    self.accounts.wages += paid;
                 } else if !is_owner {
                     self.citizens[i].employer = None; // not paid: quits
                 } else if self.citizens[i].is_in_need(bread_price) {
@@ -872,6 +892,7 @@ impl Nation {
         for woman in &mut self.citizens {
             if let Some(pregnancy) = woman.pregnancy {
                 if pregnancy.due_day <= today {
+                    self.accounts.count_birth(woman.age(today));
                     parents.push((woman.id, pregnancy.father_id, pregnancy.child_genome));
                     woman.pregnancy = None;
                     woman.fertile_from_day = today + BREASTFEEDING_DAYS;
@@ -943,6 +964,12 @@ impl Nation {
             if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today) {
                 let woman_id = self.citizens[w].id;
                 let man_id = self.citizens[m].id;
+                if !self.citizens[w].partnered_before {
+                    let age = (today - self.citizens[w].birth_day) as f64 / DAYS_PER_YEAR as f64;
+                    self.accounts.count_first_union(age);
+                }
+                self.citizens[w].partnered_before = true;
+                self.citizens[m].partnered_before = true;
                 self.citizens[w].partner_id = Some(man_id);
                 self.citizens[m].partner_id = Some(woman_id);
                 count += 1;
@@ -964,9 +991,11 @@ impl Nation {
             let hunger = citizen.hunger(today);
             if hunger == Hunger::Starved {
                 dead_ids.push(citizen.id);
+                self.accounts.count_death(citizen.age(today));
                 starved += 1;
             } else if rng.random_bool(citizen.death_chance_today(today)) {
                 dead_ids.push(citizen.id);
+                self.accounts.count_death(citizen.age(today));
                 if hunger >= Hunger::Weak {
                     starved += 1; // hunger weakened them
                 }

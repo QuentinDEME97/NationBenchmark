@@ -4,6 +4,7 @@
 //! `crate::law`; `law_view.rs` is the only place where the world shows itself
 //! to the law engine.
 
+mod accounts;
 mod economy;
 mod enterprise;
 mod finance;
@@ -13,6 +14,7 @@ mod nation;
 mod people;
 mod start;
 
+pub use accounts::STATISTICS;
 pub use economy::{BREAD, FIREWOOD, FLOUR, WHEAT, item};
 pub use finance::Rates;
 pub use genome::{GeneRng, Trait};

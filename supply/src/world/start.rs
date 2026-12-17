@@ -203,5 +203,6 @@ pub fn create_nation(start_citizens: usize, rng: &mut StdRng, gene_rng: GeneRng)
         nation.add_citizen(age, gender);
     }
     nation.companies = create_companies(start_citizens);
+    nation.accounts.inventories_at_start = nation.inventory_value();
     nation
 }

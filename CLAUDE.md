@@ -15,10 +15,13 @@ Simulation économique et démographique d'une nation, en Rust, jour après jour
 
 ```
 cargo run --release -- [fichier de lois] [graine] [fichier de log]
+cargo run --release --bin rapport -- [-o rapport.html] logs/annuel_default_*.csv
 cargo test
 cargo fmt
 cargo clippy --all-targets
 ```
+
+Le rapport lit les CSV d'un log, un par graine, et écrit une page HTML autonome : une courbe par colonne, rangées par thème, chaque graine en trait fin et la médiane de chaque fichier de lois en trait épais. Le nom d'un CSV donne ses lois et sa graine (`annuel_default_42.csv`).
 
 Sans argument : `laws/default.yaml`, graine 42, pas de log. Toujours lancer en `--release`. Un siècle prend de 15 secondes à plusieurs minutes : le temps croît avec la population et le nombre d'entreprises, fermées comprises (graine 42 : 231 habitants et 281 entreprises à l'an 100, 135 secondes ; graine 4 : 399 habitants, plus d'une demi-heure). Clippy doit rester sans avertissement.
 
@@ -41,9 +44,11 @@ Sans argument : `laws/default.yaml`, graine 42, pas de log. Toujours lancer en `
   - `genome.rs` : le génome, six traits hérités à la conception (Dépense et Travail agissent dans `people.rs`) ;
   - `enterprise.rs` : les entreprises fondées par les citoyens (fonder, salaire et part du propriétaire, abandon, reprise, fusion, fermeture, héritage) ;
   - `start.rs` : le jour 0 et ses onze entreprises ;
+  - `accounts.rs` : les statistiques de l'année (comptes nationaux, prix, emploi, inégalités, finances publiques, démographie), publiées le 31 décembre ;
   - `law_view.rs` : `impl World for Nation`.
+- `src/bin/rapport/` : le rapport HTML. `main.rs` lit les CSV et calcule les médianes ; `page.html` dessine les courbes (styles clair et sombre, survol, tableau de chaque courbe).
 - `laws/` : `default.yaml` (la constitution par défaut, neuf lois), `none.yaml`, `sans_dividende.yaml`.
-- `logs/` : `economie.yaml`, `genome.yaml`, `bonheur.yaml`. Git ignore les CSV produits.
+- `logs/` : `economie.yaml`, `genome.yaml`, `bonheur.yaml`, `annuel.yaml` (toutes les statistiques, chaque année). Git n'ignore que `target/` : les CSV et `rapport.html` produits apparaissent dans `git status`.
 
 Une journée (`run_day`) suit cet ordre :
 
@@ -51,12 +56,14 @@ Une journée (`run_day`) suit cet ordre :
 2. production, achats entre entreprises, pain, chauffage, puis la soirée à l'auberge ;
 3. salaires, intérêts, prix du lendemain et concurrence, échéances et remboursements, défauts (faillites et fermetures), part des propriétaires ;
 4. lois, puis intérêts de l'État en fin d'année ;
-5. naissances, couples, décès, puis les entrepreneurs fondent leurs entreprises.
+5. naissances, couples, décès, puis les entrepreneurs fondent leurs entreprises ;
+6. les statistiques : le jour compte dans l'année, et le 31 décembre la clôt (`accounts.rs`).
 
 ## Règles du monde
 
 - **Trois couches.** La physique du monde et les comportements sont en Rust (`src/world/`). Ce qui relève d'une décision politique va dans les lois YAML. « Personne ne travaille pour moins d'un pain » est un comportement ; le salaire minimum est une loi.
 - **L'argent ne se crée ni ne se perd.** Seule la banque centrale crée de l'argent (quand elle prête) et en détruit (quand on la rembourse). L'argent total vaut celui du départ, plus le créé, moins le détruit, et des tests le vérifient. Tout nouveau flux déplace de l'argent d'un compte à un autre.
+- **Les statistiques ne changent rien au monde.** Elles suivent les définitions des instituts (comptabilité nationale de l'ONU, BIT, INSEE, INED, Maastricht), se calculent sur l'année et se publient le 31 décembre : la graine 42 donne la même histoire avec ou sans elles. Les lois en voient cinq (`nation.gdp_per_capita`, `nation.inflation`, `nation.unemployment_rate`, `nation.budget_balance`, `nation.public_debt_ratio`), les logs toutes (`STATISTICS`, sous `nation.<nom>`). L'espérance de vie, la mortalité infantile, la fécondité et l'âge à la première union regroupent les dix dernières années (`DEMOGRAPHY_YEARS`) : une centaine d'habitants meurent trop rarement pour qu'une seule année dise quelque chose. Une tranche d'âge n'y compte qu'avec 5 années vécues sur la période (`MIN_EXPOSURE_YEARS`) : une naissance chez la seule femme de 45 ans, qui l'a depuis quelques jours, donnait 100 enfants par femme.
 - **Le moteur ne voit le monde qu'à travers le trait `World`.** Pour un nouveau nom utilisable dans les lois, l'ajouter dans `schema.rs`, puis sa valeur dans `law_view.rs`. Il devient aussi une colonne de log.
 - **Les lois ne voient pas les gènes.** Seuls les logs les voient (`genes.<trait>`, lu sur la `Nation` et non par `World`). Une loi ne s'appuie que sur l'observable : emploi, épargne, âge.
 - **Déterminisme.** Même fichier de lois et même graine donnent la même histoire. Tout le hasard passe par deux générateurs semés par la graine : le `StdRng` du monde, et le `GeneRng` des gènes. Tirer des gènes ne change donc aucun autre tirage. Ne jamais prendre une décision qui dépend de l'ordre d'itération d'un `HashMap`.
@@ -66,7 +73,7 @@ Une journée (`run_day`) suit cet ordre :
 
 ## Vérifier un changement
 
-- `cargo fmt`, `cargo clippy --all-targets` sans avertissement, `cargo test` (199 tests, 1 ignoré).
+- `cargo fmt`, `cargo clippy --all-targets` sans avertissement, `cargo test` (221 tests : 213 pour la simulation, 8 pour le rapport ; 1 ignoré).
 - Les tests chargent les fichiers livrés (`laws/*.yaml`, `logs/*.yaml`) : les garder valides.
 - Un refactor ne doit pas changer l'histoire. Comparer la sortie de `cargo run --release -- laws/default.yaml 42` avant et après : elle doit être identique.
 - Juger une expérience sur plusieurs graines (1 à 10, médianes) : une seule graine peut tromper. La population médiane trompe même sur dix graines : le même monde donne 159 ou 129 habitants selon les tirages. Le prix du pain se fixe sur un palier (0,55, 0,95 ou 1,35 : le prix maximal des radins à Dépense −0,6, −0,4 ou −0,2), et la population suit ce palier. Comparer plutôt des parts, comme le taux d'emploi des adultes.
@@ -101,6 +108,7 @@ Une journée (`run_day`) suit cet ordre :
 - Le salaire d'un poste ne monte que si un candidat l'a refusé parce qu'il payait trop peu (`WAGE_UP`). Avant, un poste vacant montait le salaire de 2 % par jour même quand personne ne cherchait de travail ; le plafond (ce que rapporte un ouvrier au prix de l'entreprise) suivait, car le prix suit le coût. Quand la population baissait, les 13 postes de la ferme ne se pourvoyaient plus : son salaire passait de 1,9 à 39,6 en deux ans (graine 4), et la nation mourait dans l'hyperinflation. Plus la ferme avait de terre, plus tôt (extinction médiane à l'an 49 avec 35 ou 43 ha, à l'an 25 avec 69 ha).
 - Sans défrichement, la terre limitait la population. Les 43 ha de la ferme publique nourrissent une centaine d'habitants, et les fermes privées sont rares. Depuis la faim lente et le salaire des propriétaires, plus personne ne meurt de faim hors effondrements, et il naît 55 enfants pour 1 000 habitants par an (40 avant) : la population passait de 60 à une centaine d'habitants en dix ans, puis le blé manquait au printemps, avant la moisson, et toute la nation mourait (graines 1 à 10, 17 décembre 2026). Deux fois plus de terre au départ en sauvait 7 sur 10 ; le défrichement les sauve toutes.
 - Le blé s'entasse depuis le défrichement. La ferme défriche sur sa demande, qui compte chaque jour les acheteurs renvoyés, avec un quart de marge, et ne rend jamais de terre. À l'an 100 (graines 1 à 10), la ferme publique emploie 30 à 76 salariés et garde 660 000 à 1 100 000 kg de blé, 8 à 22 ans de consommation ; le kilo tombe à 0,13 à 0,30.
+- Les statistiques montrent quatre écarts avec une économie réelle (graines 1 à 10, an 100). Trop d'enfants : 7,7 par femme, contre environ 5 en France vers 1750, et des couples formés à 21 ans au lieu de 25 environ. Un salaire ne nourrit pas une famille : le ratio de bien-être vaut 0,43, et les ménages vivent des transferts. Les prélèvements font 98 % du PIB : l'impôt sur la fortune prend 1 % par jour de l'épargne au-delà de 100 pains, et le revenu universel la rend. Les prix perdent 71 % en un siècle, et l'inflation saute de −37 % à +15 % d'une graine à l'autre la même année. Les repères français sont des ordres de grandeur, à sourcer.
 - Presque toutes les entreprises fondées échouent. Sur la graine 42, en un siècle, les citoyens fondent 270 entreprises ; leurs propriétaires en quittent 278, 38 sont reprises, 244 absorbées par une entreprise publique, 10 ferment. Les abandons visent des entreprises qui ne vendaient plus rien (360 sur 380, graines 1, 3, 6 et 7), surtout des boulangeries, des salines et des puits.
 - Avant la faim lente (v12), la population ne croissait pas, et ce n'était pas faute de couples : deux femmes de 18 à 49 ans sur trois vivaient en couple. La faim tuait 8 habitants pour 1 000 par an, surtout faute d'argent (303 morts sur 363 n'avaient pas de quoi payer le pain en vente, dont 86 propriétaires sans salaire), et empêchait un tiers des grossesses.
 - L'aide alimentaire de la constitution par défaut ne paie que si l'épargne est sous `price.bread`, un prix moyen : elle manque ceux qui ont un peu moins que le pain le moins cher en vente (en v12, le payeur du ménage avait 0,85 en médiane, et ce pain coûtait 1,05).
@@ -129,9 +137,10 @@ Une journée (`run_day`) suit cet ordre :
 - Fait le 17 décembre 2026 : la faim lente (voir les points connus). Graines 1 à 10, constitution par défaut, avec la reprise et la fusion : les dix nations s'éteignent, à l'an 17 en médiane (v12 : 7 sur 10, à l'an 74 en médiane sur les dix graines). Chaque fois, la population dépasse une centaine d'habitants, le blé manque au printemps et tout le monde s'épuise (voir les points connus). Variantes, chacune sur les dix graines : sans la loi de fusion, 10 sur 10 (an 15,5) ; un citoyen épuisé qui travaille encore, 10 sur 10 (an 24) ; l'ancienne faim avec le salaire du propriétaire, 10 sur 10 (an 43) ; la nouvelle faim sans salaire du propriétaire, 10 sur 10 (an 19) ; deux fois plus de terre pour la ferme publique, 3 sur 10. Par nation (médianes sur les dix graines), 41 propriétaires quittent leur entreprise, 3,5 entreprises sont reprises et 37,5 absorbées, presque toutes des entreprises qui ne vendaient plus rien.
 - Fait le 17 décembre 2026 : le défrichement (voir les points connus). Graines 1 à 10, constitution par défaut : aucune nation ne s'éteint, personne ne meurt de faim en un siècle, et la population passe de 60 à 220 habitants à l'an 100 (médiane ; 113 à 327). Il naît 49 enfants pour 1 000 habitants par an. La graine 42 finit à 205 habitants.
 - Fait le 17 décembre 2026 : le prix de revient ne compte plus le capital remboursé, seulement les intérêts. L'argent emprunté était déjà compté quand il a été dépensé (salaires, intrants) : compter aussi son remboursement le comptait deux fois. Les entreprises remboursent comme avant. Graines 1 à 10, avec le défrichement : aucune nation ne s'éteint, 229 habitants à l'an 100 en médiane (156 à 399 ; 220 avant), le pain des dix dernières années vaut 0,34 en médiane (0,50 avant) et le salaire 0,66 (0,77). Il se fonde plus d'entreprises en un siècle (270 contre 196), il s'en reprend plus (45 contre 21,5) et il s'en absorbe plus (243 contre 151,5) ; la dette de l'État monte à 12 400 (7 600 avant).
+- Fait le 17 décembre 2026 : les statistiques (`accounts.rs`, `logs/annuel.yaml`) et le rapport HTML (`src/bin/rapport/`). Trente-cinq statistiques, définies comme celles des instituts (voir les règles du monde) : PIB par la dépense (consommation des ménages TVA comprise et variation des stocks à leur coût ; ni investissement, ni achats publics, ni commerce extérieur), PIB réel divisé par l'indice des prix, indice de Laspeyres chaîné sur le pain, le bois et la bière, chômage du BIT, ratio de bien-être d'Allen (365 jours de salaire contre le pain d'une famille de quatre et le bois d'un hiver), niveau de vie à l'échelle de l'OCDE, finances publiques de Maastricht. Premiers chiffres (graines 1 à 10, constitution par défaut, médianes des dix dernières années) : espérance de vie 28,8 ans, mortalité infantile 269 ‰, natalité 50 ‰ et mortalité 36 ‰, 7,7 enfants par femme, première union à 21,4 ans ; PIB par habitant 1,2 pain par jour, croissance de 1,8 % par an ; chômage 36 % ; Gini 0,22 pour le niveau de vie, 0,59 pour l'épargne ; pauvreté 11 % ; dette publique 27 % du PIB, solde −1,1 %. Sans dividende (graines 1 à 3) : dette publique 21 fois le PIB, déficit 48 % du PIB, chômage 51 %.
 - En réflexion (rien de codé) :
   - la terre : défricher coûte du travail, et une terre nouvelle rend moins que l'ancienne (rendements décroissants) ;
-  - le taux de la banque centrale fixé par une loi (décidé), qui suivrait l'inflation : quel indice, quelle syntaxe, quelle règle par défaut ;
+  - le taux de la banque centrale fixé par une loi (décidé), qui suivrait l'inflation (les lois voient `nation.inflation`) : quelle syntaxe, quelle règle par défaut ;
   - des stocks stratégiques de l'État : quelle unité (des kilos, ou des jours de consommation), quels biens se gardent, et une part limitée de la production pour ne pas affamer le marché ;
   - des lois de soutien aux entreprises en difficulté : prise en charge de la dette, prêts à taux zéro ;
   - des contrats d'approvisionnement : un acheteur et un vendeur s'engagent sur un prix, une quantité, une durée et une livraison progressive, à côté du marché libre ; un contrat transfère le risque et peut entraîner des défaillances en chaîne. L'État pourrait contractualiser (acheter le surplus de la ferme, par exemple). Reste à décider si les entreprises en concluent d'elles-mêmes, ou seulement les propriétaires et l'État ;
