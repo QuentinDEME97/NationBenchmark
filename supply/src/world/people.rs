@@ -45,7 +45,8 @@ pub const ACCEPTED_WAGE_PER_WORK: f64 = 0.5; // a hard worker (+1) settles for w
 pub const NEED_SAVINGS_BREADS: f64 = 10.0; // under these savings a citizen is in need
 pub const INCOME_DAYS: f64 = 30.0; // what comes in besides wages is averaged over about a month
 
-// Savings a citizen keeps safe: never spent at the inn, nor put into a company
+// Savings a citizen keeps safe: never spent at the inn, nor put into a company. Each
+// partner needs them to set up a home with the other.
 pub const SAVINGS_CUSHION_BREADS: f64 = 30.0;
 
 // Outings: how much an adult spends on beer at the inn. The daily budget is a share of
@@ -454,10 +455,15 @@ pub fn are_related(a: &Citizen, b: &Citizen) -> bool {
     same_mother || same_father || parent_and_child
 }
 
-/// Can these two singles form a couple?
-pub fn can_form_couple(woman: &Citizen, man: &Citizen, today: Day) -> bool {
+/// Can these two singles form a couple? Their ages are close, they are not related, and
+/// each has their savings cushion (30 breads) to set up a home.
+pub fn can_form_couple(woman: &Citizen, man: &Citizen, today: Day, bread_price: f64) -> bool {
     let age_gap = woman.age(today).abs_diff(man.age(today));
-    age_gap <= MAX_AGE_GAP && !are_related(woman, man)
+    let cushion = SAVINGS_CUSHION_BREADS * bread_price;
+    age_gap <= MAX_AGE_GAP
+        && !are_related(woman, man)
+        && woman.bank_account.balance >= cushion
+        && man.bank_account.balance >= cushion
 }
 
 #[cfg(test)]
@@ -617,16 +623,19 @@ mod tests {
     }
 
     #[test]
-    fn a_couple_needs_a_small_age_gap_but_no_savings() {
-        let woman = Citizen::new(1, -20 * DAYS_PER_YEAR, Gender::Female);
-        let man = Citizen::new(2, -25 * DAYS_PER_YEAR, Gender::Male);
+    fn a_couple_needs_a_small_age_gap_and_each_their_savings_cushion() {
+        let mut woman = Citizen::new(1, -20 * DAYS_PER_YEAR, Gender::Female); // 100 in savings
+        let mut man = Citizen::new(2, -25 * DAYS_PER_YEAR, Gender::Male);
         let old_man = Citizen::new(3, -40 * DAYS_PER_YEAR, Gender::Male);
-        let mut poor_man = Citizen::new(4, -25 * DAYS_PER_YEAR, Gender::Male);
-        poor_man.bank_account.balance = 0.0;
+        assert!(can_form_couple(&woman, &man, 0, 1.0));
+        assert!(!can_form_couple(&woman, &old_man, 0, 1.0));
 
-        assert!(can_form_couple(&woman, &man, 0));
-        assert!(!can_form_couple(&woman, &old_man, 0));
-        assert!(can_form_couple(&woman, &poor_man, 0));
+        man.bank_account.balance = 30.0; // just his cushion, at a bread of 1.0
+        assert!(can_form_couple(&woman, &man, 0, 1.0));
+        assert!(!can_form_couple(&woman, &man, 0, 1.1)); // bread dearer: no longer enough
+
+        woman.bank_account.balance = 29.0; // she lacks a bread
+        assert!(!can_form_couple(&woman, &man, 0, 1.0));
     }
 
     #[test]

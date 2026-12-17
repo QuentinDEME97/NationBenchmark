@@ -985,9 +985,11 @@ impl Nation {
         conceptions.len() as u32
     }
 
-    /// Single adults meet at random and may form a couple. Returns the number of new couples.
+    /// Single adults meet at random and may form a couple, if each has their savings cushion
+    /// to set up a home (see `can_form_couple`). Returns the number of new couples.
     fn form_couples(&mut self, rng: &mut StdRng) -> u32 {
         let today = self.day;
+        let bread_price = self.bread_price();
         let mut women = Vec::new();
         let mut men = Vec::new();
 
@@ -1006,7 +1008,7 @@ impl Nation {
         let mut count = 0;
         for (&w, &m) in women.iter().zip(men.iter()) {
             let meets = rng.random_bool(COUPLE_CHANCE_PER_DAY);
-            if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today) {
+            if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today, bread_price) {
                 let woman_id = self.citizens[w].id;
                 let man_id = self.citizens[m].id;
                 if !self.citizens[w].partnered_before {
