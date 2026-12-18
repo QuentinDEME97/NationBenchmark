@@ -185,8 +185,12 @@ pub struct Citizen {
     pub food_reserve: f64,
     /// Index of the company the citizen works for
     pub employer: Option<usize>,
-    /// Day the citizen was hired (meaningful only with an employer)
+    /// Day the citizen was hired, and the wage of the contract they signed that day
+    /// (both meaningful only with an employer). The company never lowers it; the worker
+    /// may ask for a raise (see `raise_wanted`). An owner who works in their company has
+    /// no contract: they pay themselves the wage it offers.
     pub hired_day: Day,
+    pub contract_wage: f64,
     /// Wage received today (0 without a job)
     pub wage_today: f64,
     /// True if the citizen's household could not heat their home today (winter only)
@@ -235,6 +239,7 @@ impl Citizen {
             food_reserve: FOOD_RESERVE_DAYS,
             employer: None,
             hired_day: 0,
+            contract_wage: 0.0,
             wage_today: 0.0,
             cold: false,
             genome: Genome::default(),
@@ -273,6 +278,21 @@ impl Citizen {
         let factor = ACCEPTED_WAGE_FACTOR + ACCEPTED_WAGE_PER_SPENDING * spending
             - ACCEPTED_WAGE_PER_WORK * work;
         (factor * household_lacks.max(bread_price)).max(bread_price)
+    }
+
+    /// The raise an employee asks for, if any. On a morning when what comes into their
+    /// household, their pay included, no longer covers its needs, or when their pay no
+    /// longer buys a bread, they ask for what they would ask for a new job (see
+    /// `lowest_wage_accepted`). `pay` is what they were paid yesterday, `household_lacks`
+    /// what their household lacks a day with it. As they ask for more than what is
+    /// lacking, a small rise in the price of bread does not make them ask again. A citizen
+    /// in need asks at most for a bread: they would take any job paid that.
+    pub fn raise_wanted(&self, bread_price: f64, pay: f64, household_lacks: f64) -> Option<f64> {
+        if household_lacks <= 0.0 && pay >= bread_price {
+            return None;
+        }
+        let wanted = self.lowest_wage_accepted(bread_price, household_lacks + pay);
+        (wanted > pay).then_some(wanted)
     }
 
     /// Money other than a wage comes in: it counts in the average of the last month.
@@ -826,6 +846,30 @@ mod tests {
         spender.bank_account.balance = 100.0;
         spender.food_reserve = 1.0; // hungry
         assert_eq!(spender.lowest_wage_accepted(1.0, 3.0), 1.0);
+    }
+
+    #[test]
+    fn an_employee_asks_for_a_raise_only_when_their_household_no_longer_makes_ends_meet() {
+        let mut worker = Citizen::new(1, 0, Gender::Female); // 100 in savings
+        // Paid 4, her household gets 1 more than it needs: she asks for nothing
+        assert_eq!(worker.raise_wanted(1.0, 4.0, -1.0), None);
+        // A child is born, and her household lacks 1: without her pay it would lack 5,
+        // and she asks what she would ask for a new job, 1.5 × 5
+        assert_eq!(worker.raise_wanted(1.0, 4.0, 1.0), Some(7.5));
+        // Her pay no longer buys a bread: she asks for 1.5 breads
+        assert_eq!(worker.raise_wanted(5.0, 4.0, -1.0), Some(7.5));
+
+        // A hard worker who spends little settles for 0.5 × 5: no raise
+        worker.genome = Genome::default()
+            .with_trait(Trait::Spending, false)
+            .with_trait(Trait::Work, true);
+        assert_eq!(worker.raise_wanted(1.0, 4.0, 1.0), None);
+
+        // In need, she would take any job paid a bread: she keeps hers
+        worker.genome = Genome::default();
+        worker.bank_account.balance = 9.0;
+        assert_eq!(worker.raise_wanted(1.0, 4.0, 1.0), None);
+        assert_eq!(worker.raise_wanted(1.0, 0.5, 1.0), Some(1.0));
     }
 
     #[test]

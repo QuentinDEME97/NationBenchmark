@@ -1,8 +1,8 @@
 # Les statistiques de la nation, année par année, définies comme celles des instituts :
 # comptabilité nationale de l'ONU, chômage du BIT, prix et inégalités de l'INSEE,
 # démographie de l'INED, finances publiques de Maastricht (voir src/world/accounts.rs).
-# Chaque ligne donne les chiffres de l'année qui se termine ; le chômage, l'emploi et
-# les salaires sont ceux du 31 décembre.
+# Chaque ligne donne les chiffres de l'année qui se termine ; seul le salaire moyen
+# (nation.wage) est celui du 31 décembre.
 #
 # Lancement : cargo run --release -- laws/default.yaml 42 logs/annuel.yaml
 # Le CSV s'écrit à côté de ce fichier : logs/annuel_default_42.csv. Le rapport HTML le
@@ -58,6 +58,8 @@ columns:
   - nation.employment_rate
   - nation.wage
   - nation.median_wage
+  - raises
+  - resignations
   - nation.real_wage
   - nation.welfare_ratio
   - nation.disposable_income

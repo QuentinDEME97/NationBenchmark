@@ -127,7 +127,7 @@ fn main() {
         }
         if company.is_bank() {
             println!(
-                "  {:<10} {} workers, wage {:.2}, lends at {:.1} % a year ({:.1} % to found), owes the central bank {:.0}, money {:.0}",
+                "  {:<10} {} workers, offers {:.2}, lends at {:.1} % a year ({:.1} % to found), owes the central bank {:.0}, money {:.0}",
                 company.factory.name,
                 nation.workers_of(c),
                 company.wage,
@@ -144,7 +144,7 @@ fn main() {
             None => String::new(),
         };
         println!(
-            "  {:<10} {} workers, wage {:.2}, price {:.3} per {}, stock {:.0} {} of {}, money {:.0}, debt {:.0}{owner}",
+            "  {:<10} {} workers, offers {:.2}, price {:.3} per {}, stock {:.0} {} of {}, money {:.0}, debt {:.0}{owner}",
             company.factory.name,
             nation.workers_of(c),
             company.wage,

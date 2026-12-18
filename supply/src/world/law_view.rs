@@ -168,7 +168,7 @@ impl World for Nation {
                     "price" => company.price,
                     // What a unit costs to make at today's prices: inputs and wages
                     "cost" => company.unit_cost,
-                    "wage" => company.wage,
+                    "wage" => company.wage, // offered to newcomers
                     "debt" => company.debt,
                     "workers" => self.workers_of(index) as f64,
                     "private" => truth(company.is_private()),

@@ -18,9 +18,11 @@
 //!
 //! The columns use the names of the laws: `nation.<name>`, `price.<item>`,
 //! `State.<name>`, and `<company name>.<name>` (what `self.<name>` gives in a rule about
-//! that company). Thirteen names count what happened since the previous line: `births`,
+//! that company). Fifteen names count what happened since the previous line: `births`,
 //! `deaths`, `starved`, `cold`, `couples`, `dowries` (what a parent gave a child who set
-//! up home), `evenings` (evenings out: beer, charcuterie),
+//! up home), `evenings` (evenings out: beer, charcuterie), `raises` and `resignations`
+//! (raises granted to employees whose household no longer made ends meet, and employees
+//! who left because their company could not grant one),
 //! `founded` and `closed` (companies founded by citizens, and closed for good),
 //! `abandoned` (owners who left a company that could not pay them), `taken_over` and
 //! `merged` (companies without owner taken over by an entrepreneur, or merged into a
@@ -49,7 +51,7 @@ use crate::law::{EntityKind, EntityRef, ITEMS, NATION_FIELDS, World, entity_valu
 use crate::world::{Nation, Report, STATISTICS, Trait};
 
 /// Names that count what happened since the previous line.
-const COUNTS: [&str; 13] = [
+const COUNTS: [&str; 15] = [
     "births",
     "deaths",
     "starved",
@@ -57,6 +59,8 @@ const COUNTS: [&str; 13] = [
     "couples",
     "dowries",
     "evenings",
+    "raises",
+    "resignations",
     "founded",
     "closed",
     "abandoned",
@@ -281,6 +285,8 @@ impl Column {
                 "couples" => period.couples,
                 "dowries" => period.dowries,
                 "evenings" => period.evenings,
+                "raises" => period.raises,
+                "resignations" => period.resignations,
                 "founded" => period.founded,
                 "closed" => period.closed,
                 "abandoned" => period.abandoned,

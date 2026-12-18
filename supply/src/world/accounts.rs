@@ -128,6 +128,12 @@ pub struct Accounts {
     pub mother_days: [f64; MOTHER_GROUPS],
     pub hungry_days: f64,
     pub thin_days: f64,
+    /// Days lived by adults, days worked, days spent looking for work; and the wage of
+    /// each day worked and paid
+    pub adult_days: f64,
+    pub worker_days: f64,
+    pub seeker_days: f64,
+    pub wages_paid: Vec<f64>,
     /// Sums over the days: the money of the citizens and companies, the average wage,
     /// the open companies
     pub money_days: f64,
@@ -175,8 +181,16 @@ pub struct Statistics {
     pub real_interest_rate: f64,
     /// What the companies owe the bank, over GDP
     pub credit_ratio: f64,
+    /// Unemployment as the ILO counts it: the days spent looking for work, over the days
+    /// spent working or looking for work. The employment rate: the days worked, over the
+    /// days lived by adults.
+    pub unemployment_rate: f64,
+    pub employment_rate: f64,
     /// The average wage of the year in the prices of year 1
     pub real_wage: f64,
+    /// The median of the wages paid in the year, each day worked counting once: an owner
+    /// who works unpaid does not count
+    pub median_wage: f64,
     /// A year of the average wage over a year of bread for a family of four and the
     /// wood of its winter
     pub welfare_ratio: f64,
@@ -285,10 +299,12 @@ impl Nation {
         }
     }
 
-    /// Every evening, the day counts in the year: who lives, by age; who is hungry; the
-    /// money in hand, the average wage, the open companies.
+    /// Every evening, the day counts in the year: who lives, by age; who is hungry; who
+    /// works, for what wage, and who looks for work; the money in hand, the average wage,
+    /// the open companies.
     pub fn observe_day(&mut self) {
         let today = self.day;
+        let bread_price = self.bread_price();
         let money = self.money_supply();
         let wage = self.average_wage();
         let companies = self.open_companies() as f64;
@@ -309,6 +325,17 @@ impl Nation {
             }
             if hunger >= Hunger::Thin {
                 accounts.thin_days += 1.0;
+            }
+            if citizen.is_adult(today) {
+                accounts.adult_days += 1.0;
+            }
+            if citizen.employer.is_some() {
+                accounts.worker_days += 1.0;
+                if citizen.wage_today > 0.0 {
+                    accounts.wages_paid.push(citizen.wage_today);
+                }
+            } else if citizen.is_seeking_work(today, bread_price) {
+                accounts.seeker_days += 1.0;
             }
         }
         accounts.money_days += money;
@@ -331,7 +358,7 @@ impl Nation {
     /// On the last day of the year, after everything else: the year's figures are worked
     /// out and published, and the next year starts counting.
     pub fn close_year(&mut self) {
-        let year = std::mem::take(&mut self.accounts);
+        let mut year = std::mem::take(&mut self.accounts);
         let last = &self.statistics;
         let days = year.days.max(1.0);
         let population = year.person_days / days;
@@ -386,8 +413,11 @@ impl Nation {
         s.credit_ratio = ratio(self.loans(), s.gdp);
 
         // Work and standard of living
+        s.unemployment_rate = ratio(year.seeker_days, year.seeker_days + year.worker_days);
+        s.employment_rate = ratio(year.worker_days, year.adult_days);
         let average_wage = year.wage_days / days;
         s.real_wage = ratio(average_wage * 100.0, s.cpi);
+        s.median_wage = median(std::mem::take(&mut year.wages_paid));
         let family_needs = FAMILY_SIZE * DAYS_PER_YEAR as f64 * bread_price
             + WOOD_PER_HOUSEHOLD * WINTER_LENGTH as f64 * s.consumer_prices[1];
         s.welfare_ratio = ratio(average_wage * DAYS_PER_YEAR as f64, family_needs);
@@ -446,8 +476,7 @@ impl Nation {
         }
     }
 
-    /// A statistic by its name (see `STATISTICS`): the last year's, or today's for
-    /// employment and wages.
+    /// A statistic by its name (see `STATISTICS`): the last year's.
     pub fn statistic(&self, name: &str) -> f64 {
         let s = &self.statistics;
         match name {
@@ -463,10 +492,10 @@ impl Nation {
             "money_velocity" => s.money_velocity,
             "real_interest_rate" => s.real_interest_rate,
             "credit_ratio" => s.credit_ratio,
-            "unemployment_rate" => self.unemployment_rate(),
-            "employment_rate" => self.employment_rate(),
+            "unemployment_rate" => s.unemployment_rate,
+            "employment_rate" => s.employment_rate,
             "real_wage" => s.real_wage,
-            "median_wage" => self.median_wage(),
+            "median_wage" => s.median_wage,
             "welfare_ratio" => s.welfare_ratio,
             "disposable_income" => s.disposable_income,
             "gini_income" => s.gini_income,
@@ -489,37 +518,6 @@ impl Nation {
             "meat_per_capita" => s.meat_per_capita,
             _ => 0.0,
         }
-    }
-
-    /// Unemployment as the ILO counts it: the job seekers over the active population
-    /// (those who work, and those who look for work). Today's.
-    pub fn unemployment_rate(&self) -> f64 {
-        let today = self.day;
-        let bread_price = self.bread_price();
-        let seekers = self
-            .citizens
-            .iter()
-            .filter(|c| c.is_seeking_work(today, bread_price))
-            .count() as f64;
-        ratio(seekers, seekers + self.workers() as f64)
-    }
-
-    /// The adults who have a job, over all the adults. Today's.
-    pub fn employment_rate(&self) -> f64 {
-        let today = self.day;
-        let adults = self.citizens.iter().filter(|c| c.is_adult(today)).count();
-        ratio(self.workers() as f64, adults as f64)
-    }
-
-    /// The median of the wages paid today (0 if nobody works).
-    pub fn median_wage(&self) -> f64 {
-        let wages: Vec<f64> = self
-            .citizens
-            .iter()
-            .filter(|c| c.employer.is_some())
-            .map(|c| c.wage_today)
-            .collect();
-        median(wages)
     }
 
     /// The households, each as the positions of its members (see `household_head`), in
@@ -871,7 +869,8 @@ mod tests {
         assert!(year.money_supply > 0.0);
         assert_eq!(nation.accounts.days, 0.0); // the next year starts
         assert!(nation.citizens.iter().all(|c| c.income == 0.0));
-        assert!((0.0..=1.0).contains(&nation.unemployment_rate()));
+        assert!((0.0..=1.0).contains(&year.unemployment_rate));
+        assert!(year.median_wage > 0.0);
     }
 
     #[test]
@@ -880,6 +879,35 @@ mod tests {
         assert!((gini(vec![0.0, 0.0, 0.0, 10.0]) - 0.75).abs() < 1e-12);
         assert_eq!(gini(vec![]), 0.0);
         assert_eq!(gini(vec![-3.0, 0.0]), 0.0); // nothing to share
+    }
+
+    #[test]
+    fn unemployment_and_the_median_wage_count_each_day_of_the_year() {
+        // A worker paid 2 a day all year; a job seeker who finds a job paid 1 after 100
+        // days; an owner who works unpaid all year
+        let mut nation = two_singles();
+        nation.add_citizen(40, Gender::Male);
+        for citizen in &mut nation.citizens {
+            citizen.genome = crate::world::genome::Genome::default(); // looks for work
+            citizen.employer = Some(0);
+        }
+        nation.citizens[0].wage_today = 2.0;
+        nation.citizens[1].employer = None;
+        for day in 0..DAYS_PER_YEAR {
+            if day == 100 {
+                nation.citizens[1].employer = Some(0);
+                nation.citizens[1].wage_today = 1.0;
+            }
+            nation.observe_day();
+        }
+        nation.close_year();
+
+        let year = &nation.statistics;
+        let worked = 3.0 * 365.0 - 100.0;
+        assert!((year.unemployment_rate - 100.0 / (worked + 100.0)).abs() < 1e-12);
+        assert!((year.employment_rate - worked / (3.0 * 365.0)).abs() < 1e-12);
+        // 365 days paid 2 and 265 paid 1: each day counts, not each worker
+        assert_eq!(year.median_wage, 2.0);
     }
 
     #[test]

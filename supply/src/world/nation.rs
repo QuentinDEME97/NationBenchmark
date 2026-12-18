@@ -91,6 +91,10 @@ pub struct Report {
     pub taken_over: u32,
     pub merged: u32,
     pub nationalized: u32,
+    /// Raises granted to employees whose household no longer made ends meet, and
+    /// employees who left because their company could not grant one
+    pub raises: u32,
+    pub resignations: u32,
     /// Money moved by each law, in the order of the law file
     pub law_payments: Vec<f64>,
 }
@@ -111,6 +115,8 @@ impl Report {
         self.taken_over += other.taken_over;
         self.merged += other.merged;
         self.nationalized += other.nationalized;
+        self.raises += other.raises;
+        self.resignations += other.resignations;
         self.add_law_payments(&other.law_payments);
     }
 
@@ -350,7 +356,9 @@ impl Nation {
         for citizen in &mut self.citizens {
             citizen.age_other_income();
         }
-        self.labor_market(legislation, rng);
+        let (raises, resignations) = self.labor_market(legislation, rng);
+        report.raises += raises;
+        report.resignations += resignations;
         self.produce();
         self.buy_inputs(rng);
         let taxes = self.buy_bread(legislation, rng);
@@ -417,10 +425,16 @@ impl Nation {
     /// The labour market, every morning:
     /// 1. companies let go of the workers they no longer need, the most recent first,
     ///    when the law allows it;
-    /// 2. unemployed adults, in random order, take the best paid open job;
-    /// 3. wages move for tomorrow: up where a job seeker turned a job down because it
-    ///    paid too little and nobody took it, down where people still look for work.
-    fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) {
+    /// 2. an employee whose household no longer makes ends meet asks for a raise: the
+    ///    company grants it if the worker still brings in more, otherwise they leave;
+    /// 3. unemployed adults, in random order, take the best paid open job, and sign for
+    ///    the wage it offers;
+    /// 4. the wages offered move for tomorrow: up where a job seeker turned a job down
+    ///    because it paid too little and nobody took it, down where people still look
+    ///    for work. A contract signed never moves down.
+    ///
+    /// Returns the raises granted, and the employees who left for want of one.
+    fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) -> (u32, u32) {
         let today = self.day;
         let bread_price = self.bread_price();
 
@@ -443,6 +457,7 @@ impl Nation {
             let company = &mut self.companies[c];
             company.wage = company.wage.max(bread_price).max(legal_minimum);
         }
+        let caps = self.wage_caps();
 
         // 1. Let go of extra workers, the most recent first, if the law allows it.
         //    A company may hire without money in hand: it pays in the evening, from its sales.
@@ -476,10 +491,39 @@ impl Nation {
             open_jobs.push(needed.saturating_sub(self.workers_of(c)));
         }
 
-        // 2. Unemployed adults who look for work take the best paid open job, if it pays
+        // 2. An employee whose household no longer makes ends meet, or whose pay no longer
+        //    buys a bread, asks for a raise (see `Citizen::raise_wanted`). The company
+        //    grants it if the worker still brings in more than the wage asked; otherwise
+        //    the worker leaves, and looks for a job that pays it.
+        let (household_of, mut lacks) = self.household_shortfalls();
+        let (mut raises, mut resignations) = (0, 0);
+        for (i, &household) in household_of.iter().enumerate() {
+            let Some(c) = self.citizens[i].employer else {
+                continue;
+            };
+            let citizen = &self.citizens[i];
+            if self.companies[c].owner == Some(citizen.id) {
+                continue; // an owner has no contract
+            }
+            let pay = citizen.wage_today;
+            let Some(wanted) = citizen.raise_wanted(bread_price, pay, lacks[household]) else {
+                continue;
+            };
+            if wanted <= caps[c] {
+                self.citizens[i].contract_wage = wanted;
+                lacks[household] -= wanted - pay; // the others know it at once
+                raises += 1;
+            } else {
+                self.citizens[i].employer = None;
+                lacks[household] += pay;
+                open_jobs[c] += 1;
+                resignations += 1;
+            }
+        }
+
+        // 3. Unemployed adults who look for work take the best paid open job, if it pays
         //    them enough for what their household lacks. A lazy citizen looks only once
         //    their savings run low.
-        let (household_of, mut lacks) = self.household_shortfalls();
         let mut seekers: Vec<usize> = (0..self.citizens.len())
             .filter(|&i| self.citizens[i].is_seeking_work(today, bread_price))
             .collect();
@@ -496,6 +540,7 @@ impl Nation {
                 Some(c) if self.companies[c].wage >= accepted => {
                     self.citizens[i].employer = Some(c);
                     self.citizens[i].hired_day = today;
+                    self.citizens[i].contract_wage = self.companies[c].wage;
                     open_jobs[c] -= 1;
                     lacks[household] -= self.companies[c].wage; // the others know it at once
                 }
@@ -510,16 +555,8 @@ impl Nation {
             }
         }
 
-        // 3. Wages move for tomorrow, but a company never pays more than what a worker
-        //    brings in. The bank, which makes nothing, pays no more than the best wage
-        //    of the others.
-        let prices = self.prices();
-        let best_wage = self
-            .companies
-            .iter()
-            .filter(|company| !company.is_bank() && !company.closed)
-            .map(|company| company.wage)
-            .fold(0.0, f64::max);
+        // 4. The wages offered move for tomorrow, but a company never offers more than
+        //    what a worker brings in
         for (c, company) in self.companies.iter_mut().enumerate() {
             // A job turned down rises only if it is still open: a company that found
             // someone else keeps its wage. A job nobody applied for keeps its wage too:
@@ -529,15 +566,34 @@ impl Nation {
             } else if still_seeking > 0 {
                 company.wage *= WAGE_DOWN;
             }
-            let max_wage = if company.is_bank() {
-                best_wage
-            } else {
-                company.max_wage(&prices)
-            };
-            if max_wage > 0.0 {
-                company.wage = company.wage.min(max_wage);
+            if caps[c] > 0.0 {
+                company.wage = company.wage.min(caps[c]);
             }
         }
+        (raises, resignations)
+    }
+
+    /// The most each company pays a worker: what a worker brings in at its price (see
+    /// `Company::max_wage`). The bank, which makes nothing, pays no more than the best
+    /// wage the others offer.
+    fn wage_caps(&self) -> Vec<f64> {
+        let prices = self.prices();
+        let best_wage = self
+            .companies
+            .iter()
+            .filter(|company| !company.is_bank() && !company.closed)
+            .map(|company| company.wage)
+            .fold(0.0, f64::max);
+        self.companies
+            .iter()
+            .map(|company| {
+                if company.is_bank() {
+                    best_wage
+                } else {
+                    company.max_wage(&prices)
+                }
+            })
+            .collect()
     }
 
     /// The household of each citizen (by position of the citizen), and what each household
@@ -914,9 +970,13 @@ impl Nation {
         let today = self.day;
         let prices = self.prices();
         let mut wages = vec![0.0; self.companies.len()];
+        let mut paid = vec![0; self.companies.len()];
         for citizen in &self.citizens {
             if let Some(c) = citizen.employer {
                 wages[c] += citizen.wage_today;
+                if citizen.wage_today > 0.0 {
+                    paid[c] += 1;
+                }
             }
         }
         for (c, company) in self.companies.iter_mut().enumerate() {
@@ -930,7 +990,14 @@ impl Nation {
                 company.profit -= company.stock_cost; // thrown away: what it cost is lost
                 company.stock_cost = 0.0;
             }
-            let unit_cost = company.recipe().unit_cost(&prices, company.wage);
+            // What a unit costs at today's prices, with the wage it paid on average today
+            // (the one it offers if it paid nobody)
+            let wage = if paid[c] > 0 {
+                wages[c] / paid[c] as f64
+            } else {
+                company.wage
+            };
+            let unit_cost = company.recipe().unit_cost(&prices, wage);
             // A loan paid back is no cost: the money borrowed was counted when it was spent
             let paid_today = wages[c] + company.interest_per_day();
             company.count_costs(paid_today);
@@ -960,9 +1027,10 @@ impl Nation {
         }
     }
 
-    /// Each worker gets their daily wage, and at least what the law requires. An owner
-    /// who works in their own company pays themselves its wage too; the law's floor is
-    /// for the employees.
+    /// Each employee gets the wage of their contract, and at least what the law requires
+    /// that day: the law raises the pay, not the contract. The company pays it all. An
+    /// owner who works in their own company pays themselves the wage it offers; the
+    /// law's floor is for the employees.
     /// A company short of money borrows what it lacks, as far as the bank lends. If it
     /// still cannot pay, the worker quits. The owner works on unpaid while their savings
     /// last; in need, they leave the company to look for a job (see enterprise.rs).
@@ -986,7 +1054,7 @@ impl Nation {
                     let worker = EntityRef::Citizen(self.citizens[i].id);
                     let legal_minimum =
                         legislation.minimum_payment(self, EntityRef::Company(c), worker);
-                    self.companies[c].wage.max(legal_minimum)
+                    self.citizens[i].contract_wage.max(legal_minimum)
                 };
                 self.companies[c].wage_bill += wage;
 
@@ -1423,6 +1491,15 @@ mod tests {
         nation.companies[0].inventory.add(FLOUR, 100.0);
     }
 
+    /// The citizen at `index` works for company `c` under a contract that pays `wage`,
+    /// and was paid it yesterday.
+    fn hire(nation: &mut Nation, index: usize, c: usize, wage: f64) {
+        let citizen = &mut nation.citizens[index];
+        citizen.employer = Some(c);
+        citizen.contract_wage = wage;
+        citizen.wage_today = wage;
+    }
+
     /// A hard worker (+1 on Work), average on the other traits: takes a job that pays a
     /// bread, and buys bread up to 1.75.
     fn hard_worker() -> Genome {
@@ -1513,16 +1590,18 @@ mod tests {
         let mut nation = nation_with_couple(); // the bakery pays 1.0: one bread
         stock_the_bakery(&mut nation);
         nation.citizens[0].genome = Genome::default(); // asks 1.5 times what is lacking
+        // Her partner is lazy and has savings: he does not look for work
+        nation.citizens[1].genome = Genome::default().with_trait(Trait::Work, false);
         nation.companies[0].wage = 1.5;
         nation.companies.push(water_company());
-        nation.citizens[1].employer = Some(1); // her partner works at the well
 
-        // He has not been paid yet: the couple lacks two breads, and she asks for 3.0
+        // He has no job: the couple lacks two breads, and she asks for 3.0
         nation.labor_market(&Legislation::none(), &mut rng());
         assert_eq!(nation.citizens[0].employer, None);
 
-        // He earns two breads a day: the couple lacks nothing, and she asks for 1.5
-        nation.citizens[1].wage_today = 2.0;
+        // He earns two breads a day at the well: the couple lacks nothing, and she asks
+        // for 1.5
+        hire(&mut nation, 1, 1, 2.0);
         nation.labor_market(&Legislation::none(), &mut rng());
         assert_eq!(nation.citizens[0].employer, Some(0));
     }
@@ -1549,8 +1628,8 @@ mod tests {
     fn a_job_lasts_until_the_company_lets_the_worker_go() {
         let mut nation = nation_with_couple();
         stock_the_bakery(&mut nation);
-        nation.citizens[0].employer = Some(0);
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 0, 0, 2.0);
+        hire(&mut nation, 1, 0, 2.0);
         nation.citizens[1].hired_day = -5; // hired before the woman
 
         nation.companies[0].planned_output = 5.0; // needs both
@@ -1577,9 +1656,9 @@ mod tests {
         );
         let mut nation = nation_with_couple();
         nation.day = 100;
-        nation.citizens[0].employer = Some(0);
+        hire(&mut nation, 0, 0, 2.0);
         nation.citizens[0].hired_day = 90; // 10 days ago: protected
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 1, 0, 2.0);
         nation.citizens[1].hired_day = 20; // 80 days ago: can be let go
         nation.companies[0].planned_output = 1.0; // needs only one
 
@@ -1663,11 +1742,11 @@ mod tests {
                   if: target.days_employed >= 365
             ",
         );
-        let mut nation = nation_with_couple(); // the bakery offers 1.0
+        let mut nation = nation_with_couple(); // bread at 1.0
         nation.day = 400;
-        nation.citizens[0].employer = Some(0);
+        hire(&mut nation, 0, 0, 1.0);
         nation.citizens[0].hired_day = 390; // 10 days
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 1, 0, 1.0);
         nation.citizens[1].hired_day = 0; // 400 days
 
         assert_eq!(nation.legal_minimum_wage(&seniority, 0), 0.0); // not a floor for all
@@ -1714,8 +1793,8 @@ mod tests {
     #[test]
     fn a_worker_the_company_cannot_pay_quits() {
         let mut nation = nation_with_couple(); // no bank: no loan
-        nation.citizens[0].employer = Some(0);
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 0, 0, 1.0);
+        hire(&mut nation, 1, 0, 1.0);
         nation.companies[0].bank_account.balance = 0.5; // less than a wage
 
         nation.pay_wages(&Legislation::none());
@@ -1738,8 +1817,8 @@ mod tests {
             ",
         );
         let mut nation = nation_with_couple(); // the bakery: it makes bread
-        nation.citizens[0].employer = Some(0);
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 0, 0, 2.0);
+        hire(&mut nation, 1, 0, 2.0);
         nation.citizens[1].hired_day = -5; // hired before the woman
         nation.companies[0].planned_output = 0.0; // needs only the one who runs it
 
@@ -2007,14 +2086,89 @@ mod tests {
     #[test]
     fn a_worker_exhausted_by_hunger_leaves_their_job_and_looks_for_none() {
         let mut nation = nation_with_couple();
-        nation.citizens[0].employer = Some(0);
-        nation.citizens[1].employer = Some(0);
+        hire(&mut nation, 0, 0, 2.0);
+        hire(&mut nation, 1, 0, 2.0);
         nation.citizens[1].food_reserve = -20.0; // 20 days of food missing: exhausted
 
         nation.labor_market(&Legislation::none(), &mut rng());
 
         assert_eq!(nation.citizens[0].employer, Some(0));
         assert_eq!(nation.citizens[1].employer, None);
+    }
+
+    #[test]
+    fn a_newcomer_signs_for_the_wage_offered_and_keeps_it_when_the_offer_falls() {
+        let mut nation = nation_with_couple(); // bread at 1.0
+        stock_the_bakery(&mut nation);
+        nation.companies[0].planned_output = 1.0; // one job
+        nation.companies[0].wage = 2.0;
+        for citizen in &mut nation.citizens {
+            citizen.bank_account.balance = 5.0; // in need: takes any job paid a bread
+        }
+
+        // One of them takes the job and signs for 2.0. The other still looks for work:
+        // the wage offered falls
+        nation.labor_market(&Legislation::none(), &mut rng());
+        let worker = (0..2)
+            .find(|&i| nation.citizens[i].employer == Some(0))
+            .unwrap();
+        assert_eq!(nation.citizens[worker].contract_wage, 2.0);
+        assert!(nation.companies[0].wage < 2.0);
+
+        nation.pay_wages(&Legislation::none());
+        assert_eq!(nation.citizens[worker].wage_today, 2.0);
+    }
+
+    #[test]
+    fn an_employee_short_of_money_gets_a_raise_if_they_bring_in_more_and_leaves_otherwise() {
+        let mut nation = nation_with_couple(); // hard workers, bread at 1.0
+        // Her partner is lazy and has savings: he does not look for work
+        nation.citizens[1].genome = Genome::default().with_trait(Trait::Work, false);
+        nation.companies.push(water_company()); // a worker draws 10 L a day, sold 1.0 each
+        hire(&mut nation, 0, 1, 1.0);
+
+        // Her pay feeds one of the two: she asks for what they lack without it, 2.0, and
+        // she brings in 10.0
+        assert_eq!(
+            nation.labor_market(&Legislation::none(), &mut rng()),
+            (1, 0)
+        );
+        assert_eq!(nation.citizens[0].contract_wage, 2.0);
+        assert_eq!(nation.citizens[0].employer, Some(1));
+
+        // Water sells at 0.15: she brings in 1.5, and leaves. The jobs open pay too little
+        hire(&mut nation, 0, 1, 1.0);
+        nation.companies[1].price = 0.15;
+        assert_eq!(
+            nation.labor_market(&Legislation::none(), &mut rng()),
+            (0, 1)
+        );
+        assert_eq!(nation.citizens[0].employer, None);
+    }
+
+    #[test]
+    fn the_legal_minimum_raises_the_pay_of_the_day_but_not_the_contract() {
+        let minimum_wage = laws(
+            "
+            - law: salaire minimum
+              rules:
+                - entity: Company
+                  pays_at_least: price.bread * 2
+                  to: employees
+            ",
+        );
+        let mut nation = nation_with_couple(); // bread at 1.0
+        hire(&mut nation, 0, 0, 1.5);
+
+        nation.pay_wages(&minimum_wage);
+
+        assert_eq!(nation.citizens[0].wage_today, 2.0);
+        assert_eq!(nation.citizens[0].contract_wage, 1.5);
+        // The company pays it all
+        assert_eq!(
+            nation.companies[0].bank_account.balance,
+            COMPANY_START_MONEY - 2.0
+        );
     }
 
     #[test]

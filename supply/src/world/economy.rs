@@ -399,7 +399,8 @@ pub struct Company {
     pub bank_account: BankAccount,
     /// Selling price of the main output
     pub price: f64,
-    /// Daily wage offered to each worker
+    /// Daily wage offered to newcomers, who sign for it (see `Citizen::contract_wage`).
+    /// An owner who works in the company pays it to themselves.
     pub wage: f64,
     /// Main output planned per day
     pub planned_output: f64,
