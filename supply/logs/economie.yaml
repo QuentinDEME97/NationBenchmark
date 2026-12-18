@@ -12,8 +12,8 @@
 # soirées passées à l'auberge), founded et closed (les entreprises fondées par des
 # citoyens, et fermées pour de bon), abandoned (les propriétaires partis d'une entreprise
 # qui ne pouvait plus les payer), taken_over et merged (les entreprises sans propriétaire
-# reprises par un entrepreneur, ou absorbées par une entreprise publique), comptés depuis
-# la ligne précédente, et
+# reprises par un entrepreneur, ou absorbées par une entreprise publique), nationalized
+# (celles qu'une loi garde ouvertes, publiques), comptés depuis la ligne précédente, et
 # law.<nom de la loi> : l'argent que la loi a déplacé depuis la ligne précédente. Une loi
 # absente du fichier de lois donne une colonne de zéros.
 # Les colonnes genes.<trait> décrivent le génome des citoyens (voir genome.yaml).
@@ -49,6 +49,7 @@ columns:
   - abandoned
   - taken_over
   - merged
+  - nationalized
   # Où est l'argent
   - nation.money
   - nation.savings

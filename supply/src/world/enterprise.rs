@@ -1,8 +1,11 @@
 //! Companies founded by citizens. An entrepreneur spots an opportunity, puts in their
 //! savings and a loan from the bank, and works there for the company's wage. They copy a
 //! trade, or found one that nobody practises when customers want what it makes (see
-//! trades.rs). A new company whose first goods take time borrows enough to last until
-//! them (a farm until its first harvest), and pays nothing back before.
+//! trades.rs). They first look at its inputs: when one is neither for sale nor being
+//! made, they found the trade that makes it instead, up the chain; when one is only
+//! being made, they wait, or found anyway if they dare. A new company whose first goods
+//! take time borrows enough to last until them (a farm until its first harvest, a
+//! charcuterie until its pork and its first hams), and pays nothing back before.
 //! Every evening the owner also takes a tenth of the spare money. A private company that
 //! fails closes for good, and it passes to an heir when its owner dies.
 //!
@@ -10,19 +13,20 @@
 //! leave it to look for a job. A company without owner (left, or whose owner died without
 //! heir) waits a month for a buyer: an entrepreneur who spots its trade takes it over
 //! instead of founding one. Without a buyer, it merges into the public company of its
-//! trade if a law says so (`merges_into`), or else it closes. All of this is behaviour,
-//! except the merger, which is law.
+//! trade if a law says so (`merges_into`), or stays open as a public company if a law
+//! says so (`becomes: public`), or else it closes. All of this is behaviour, except the
+//! merger and the nationalization, which are law.
 
 use std::collections::HashSet;
 
 use rand::{Rng, rngs::StdRng};
 
-use super::economy::{Company, Factory, MIN_MARGIN};
+use super::economy::{Company, Factory, MIN_MARGIN, Recipe};
 use super::genome::Trait;
 use super::nation::Nation;
 use super::people::{Citizen, SAVINGS_CUSHION_BREADS};
 use super::trades::{new_trade_making, new_trades};
-use crate::calendar::Day;
+use crate::calendar::{DAYS_PER_YEAR, Day};
 use crate::law::{EntityRef, Legislation};
 
 /// An entrepreneur looks for an opportunity about once a year.
@@ -75,9 +79,24 @@ pub struct Trade {
     pub gain: f64,
     /// How far they sell above their cost: price / unit cost - 1
     pub margin: f64,
-    /// What the customers turned away today would have paid (for a trade nobody
-    /// practises, at the price a newcomer would ask)
+    /// What the customers turned away today would have paid, beyond what the batches in
+    /// progress will bring each day (for a trade nobody practises, at the price a
+    /// newcomer would ask)
     pub shortage: f64,
+    /// In a trade nobody practises, what its customers want each day: a newcomer plans
+    /// to make it (0 for a trade practised)
+    pub wanted: f64,
+}
+
+/// Where an input stands for an entrepreneur.
+#[derive(Debug, PartialEq)]
+enum Supply {
+    /// Someone has some for sale, or sold some today
+    ForSale,
+    /// Nobody has any, but someone is making some: the days until the first is ready
+    Coming(Day),
+    /// Nobody has any, and nobody is making any
+    Missing,
 }
 
 impl Trade {
@@ -113,7 +132,9 @@ impl Nation {
                     gain += (company.price - company.unit_cost) * company.demand_ema;
                     price += company.price;
                     cost += company.unit_cost;
-                    shortage += (company.last_demand - company.last_sold).max(0.0) * company.price;
+                    // The goods being made will serve some of the customers turned away
+                    let served = company.last_sold.max(company.coming_per_day());
+                    shortage += (company.last_demand - served).max(0.0) * company.price;
                 }
                 let margin = if cost > 0.0 { price / cost - 1.0 } else { 0.0 };
                 Trade {
@@ -122,6 +143,7 @@ impl Nation {
                     margin,
                     shortage,
                     companies,
+                    wanted: 0.0,
                 }
             })
             .collect();
@@ -140,9 +162,105 @@ impl Nation {
                 gain: 0.0,
                 margin: 0.0,
                 shortage: wanted * self.starting_price(&factory),
+                wanted,
             });
         }
         trades
+    }
+
+    /// The recipe a newcomer in the trade would use: that of its companies, or the one
+    /// the world knows for a trade nobody practises.
+    fn recipe_of(&self, trade: &Trade) -> Recipe {
+        match trade.companies.first() {
+            Some(&c) => self.companies[c].recipe().clone(),
+            None => {
+                let factory = new_trade_making(trade.item).expect("a trade the world knows");
+                factory.recipes[0].clone()
+            }
+        }
+    }
+
+    /// Where an input stands: for sale (someone has some, or sold some today), coming
+    /// (only being made: the days until the first batch is ready), or missing.
+    fn supply_of(&self, item: u32) -> Supply {
+        let mut coming: Option<Day> = None;
+        for c in self.sellers_of(item) {
+            let company = &self.companies[c];
+            let sold_today = if company.output() == item {
+                company.last_sold
+            } else {
+                company.byproduct_market.sold_today
+            };
+            if company.for_sale_of(item) > 0.0 || sold_today > 0.0 {
+                return Supply::ForSale;
+            }
+            if let Some(&ready) = company.batches_in_progress.iter().min() {
+                let days = (ready - self.day).max(1);
+                coming = Some(coming.map_or(days, |soonest| soonest.min(days)));
+            }
+        }
+        match coming {
+            Some(days) => Supply::Coming(days),
+            None => Supply::Missing,
+        }
+    }
+
+    /// The trade that makes this item, as what it makes or as its by-product: one
+    /// practised, or else one nobody practises. A newcomer there counts on at least
+    /// `wanted` a day. None if no trade makes it.
+    fn trade_making(&self, item: u32, wanted: f64) -> Option<Trade> {
+        let makes_it =
+            |trade: &Trade| trade.item == item || self.recipe_of(trade).byproduct() == Some(item);
+        let mut trade = self.trades().into_iter().find(makes_it)?;
+        trade.wanted = trade.wanted.max(wanted);
+        Some(trade)
+    }
+
+    /// What an entrepreneur does once they have looked at the inputs of the trade their
+    /// signal points to, what the recipe makes again aside (the sourdough, the seed).
+    /// An input that nobody has nor makes sends them to the trade that makes it instead,
+    /// up the chain: a charcuterie without pork becomes a pig farm, which counts on the
+    /// pork the charcuterie would need. An input that is only being made (pigs growing)
+    /// makes them wait, unless they dare: with a chance equal to their Daring, they found
+    /// anyway and borrow until it comes. Returns the trade and the days to wait for its
+    /// inputs, or None if they wait.
+    fn trade_to_found(
+        &self,
+        mut trade: Trade,
+        daring: f64,
+        rng: &mut StdRng,
+    ) -> Option<(Trade, Day)> {
+        let mut seen = vec![trade.item];
+        loop {
+            let recipe = self.recipe_of(&trade);
+            let mut wait = 0;
+            let mut missing = None;
+            for &(input, qty) in &recipe.inputs {
+                if recipe.outputs.iter().any(|&(output, _)| output == input) {
+                    continue; // made again by the recipe: started at home
+                }
+                match self.supply_of(input) {
+                    Supply::ForSale => {}
+                    Supply::Coming(days) => wait = wait.max(days),
+                    Supply::Missing => {
+                        missing = Some((input, qty));
+                        break;
+                    }
+                }
+            }
+            let Some((input, qty)) = missing else {
+                if wait > 0 && !rng.random_bool(daring.clamp(0.0, 1.0)) {
+                    return None;
+                }
+                return Some((trade, wait));
+            };
+            if seen.contains(&input) {
+                return None; // the chain goes round: nothing to found
+            }
+            seen.push(input);
+            let wanted = trade.wanted * qty / recipe.net_output();
+            trade = self.trade_making(input, wanted)?;
+        }
     }
 
     /// The price at which a newcomer starts a trade nobody practises: what a unit costs
@@ -167,7 +285,8 @@ impl Nation {
     }
 
     /// Each entrepreneur (Daring +0.4 or more) who owns no company looks for an
-    /// opportunity about once a year, following a signal drawn from their Daring. In a
+    /// opportunity about once a year, following a signal drawn from their Daring. They
+    /// look at its inputs (see `trade_to_found`): they may go up the chain, or wait. In a
     /// trade where a company waits for a buyer, they take it over instead of founding one.
     /// Returns the number of companies taken over.
     pub fn found_companies(&mut self, rng: &mut StdRng) -> u32 {
@@ -191,19 +310,46 @@ impl Nation {
         let mut taken_over = 0;
         for founder in founders {
             let daring = self.citizens[founder].genome.trait_value(Trait::Daring);
-            if let Some(trade) = self.spot(Signal::choose(daring, rng)) {
-                match self.waiting_for_a_buyer(&trade) {
-                    Some(c) => {
+            let Some(spotted) = self.spot(Signal::choose(daring, rng)) else {
+                continue;
+            };
+            let Some((trade, wait)) = self.trade_to_found(spotted, daring, rng) else {
+                continue; // they wait for the inputs
+            };
+            match self.waiting_for_a_buyer(&trade) {
+                Some(c) => {
+                    // Only if the company would earn the interest of what they borrow
+                    let price = self.companies[c].net_value().max(0.0);
+                    let loan = price - self.spare_savings(founder).clamp(0.0, price);
+                    if self.earns_its_interest(&self.companies[c], loan) {
                         self.take_over(founder, c);
                         taken_over += 1;
                     }
-                    None => {
-                        self.found_company(founder, &trade);
-                    }
+                }
+                None => {
+                    self.found_company(founder, &trade, wait);
                 }
             }
         }
         taken_over
+    }
+
+    /// What a citizen has above their savings cushion, the most they put into a company.
+    fn spare_savings(&self, citizen: usize) -> f64 {
+        self.citizens[citizen].bank_account.balance - SAVINGS_CUSHION_BREADS * self.bread_price()
+    }
+
+    /// Would the company earn in a year at least the interest of `loan`, at today's rate
+    /// for a founding loan? What it earns: (its price - what a unit costs at today's
+    /// prices) × what it sells, or plans to sell, for a year. An entrepreneur borrows only
+    /// then: a dear loan stops them instead of sinking them.
+    fn earns_its_interest(&self, company: &Company, loan: f64) -> bool {
+        if loan <= 0.0 {
+            return true;
+        }
+        let unit_cost = company.recipe().unit_cost(&self.prices(), company.wage);
+        let gain = (company.price - unit_cost) * company.demand_ema * DAYS_PER_YEAR as f64;
+        loan * self.rates.founding <= gain
     }
 
     /// The company of this trade that has waited longest for a buyer, if any.
@@ -223,14 +369,12 @@ impl Nation {
     /// and its workers. The buyer leaves their job to work there.
     pub fn take_over(&mut self, buyer: usize, c: usize) {
         let price = self.companies[c].net_value().max(0.0);
-        let spare =
-            self.citizens[buyer].bank_account.balance - SAVINGS_CUSHION_BREADS * self.bread_price();
-        let own = spare.clamp(0.0, price);
+        let own = self.spare_savings(buyer).clamp(0.0, price);
         self.citizens[buyer].bank_account.balance -= own;
         self.treasury.balance += own;
 
         // The rest: lent to the company, which passes it on to the State
-        let first_due = first_instalment_day(&self.companies[c], self.day);
+        let first_due = first_instalment_day(&self.companies[c], self.day, 0);
         let lent = self.lend_to_found(c, price - own, first_due);
         self.companies[c].bank_account.balance -= lent;
         self.treasury.balance += lent;
@@ -253,10 +397,11 @@ impl Nation {
     }
 
     /// A company that found no buyer within a month merges into the public company of
-    /// its trade if a law says so (`merges_into`); otherwise it closes for good.
-    /// Returns the number of companies merged.
-    pub fn settle_ownerless_companies(&mut self, legislation: &Legislation) -> u32 {
-        let mut merged = 0;
+    /// its trade if a law says so (`merges_into`); otherwise it stays open, public, if a
+    /// law says so (`becomes: public`); otherwise it closes for good. Returns the number
+    /// of companies merged, and of those that became public.
+    pub fn settle_ownerless_companies(&mut self, legislation: &Legislation) -> (u32, u32) {
+        let (mut merged, mut nationalized) = (0, 0);
         for c in 0..self.companies.len() {
             let company = &self.companies[c];
             let Some(since) = company.ownerless_since else {
@@ -265,15 +410,21 @@ impl Nation {
             if company.closed || self.day < since + TAKEOVER_DAYS {
                 continue;
             }
-            match legislation.merges(self, EntityRef::Company(c)) {
+            let me = EntityRef::Company(c);
+            match legislation.merges(self, me) {
                 Some(EntityRef::Company(public)) => {
                     self.merge(c, public);
                     merged += 1;
                 }
+                _ if legislation.nationalizes(self, me) => {
+                    // The State, which inherited it, keeps it: it is public from now on
+                    self.companies[c].ownerless_since = None;
+                    nationalized += 1;
+                }
                 _ => self.close_company(c),
             }
         }
-        merged
+        (merged, nationalized)
     }
 
     /// The public company that would take this one in: the open public company that
@@ -330,15 +481,18 @@ impl Nation {
 
     /// The founder copies the recipe of the cheapest company of the trade and sells 5 %
     /// cheaper, or starts a trade nobody practises (see `new_trade`). They put in their
-    /// savings above their cushion, up to the capital, and the bank lends the rest. They
-    /// leave their job to work there.
-    pub fn found_company(&mut self, founder: usize, trade: &Trade) -> usize {
+    /// savings above their cushion, up to the capital, and the bank lends the rest, if the
+    /// company would earn its interest (see `earns_its_interest`): otherwise they found
+    /// nothing (None). They leave their job to work there. `wait`: the days until its
+    /// inputs come.
+    pub fn found_company(&mut self, founder: usize, trade: &Trade, wait: Day) -> Option<usize> {
         let mut company = if trade.companies.is_empty() {
-            self.new_trade(trade.item)
+            self.new_trade(trade.item, trade.wanted)
         } else {
             self.copy_of_trade(trade)
         };
         company.owner = Some(self.citizens[founder].id);
+        company.founded = self.day;
         company.revenue_ema = 0.0; // no sales yet: the bank lends on its founding loan only
 
         // An input that the recipe makes again and that nobody sells, like the baker's
@@ -354,13 +508,14 @@ impl Nation {
             }
         }
 
-        let first_due = first_instalment_day(&company, self.day); // once its first goods are made
+        let first_due = first_instalment_day(&company, self.day, wait); // its first goods
 
         // The capital: no money appears, it comes from the founder and from a loan
-        let capital = self.founding_capital(&company);
-        let spare = self.citizens[founder].bank_account.balance
-            - SAVINGS_CUSHION_BREADS * self.bread_price();
-        let own = spare.clamp(0.0, capital);
+        let capital = self.founding_capital(&company, wait);
+        let own = self.spare_savings(founder).clamp(0.0, capital);
+        if !self.earns_its_interest(&company, capital - own) {
+            return None;
+        }
         self.citizens[founder].bank_account.balance -= own;
         company.bank_account.balance = own;
         self.companies.push(company);
@@ -370,7 +525,7 @@ impl Nation {
         let citizen = &mut self.citizens[founder];
         citizen.employer = Some(index);
         citizen.hired_day = self.day;
-        index
+        Some(index)
     }
 
     /// A copy of the cheapest company of the trade, 5 % cheaper, with the same wage. It
@@ -405,15 +560,14 @@ impl Nation {
 
     /// A company of a trade nobody practises: the recipe the world knows (see trades.rs),
     /// the wage of the day, and the price that covers a unit's cost at today's prices
-    /// with a fifth more. It counts on what its customers wanted today in vain.
-    fn new_trade(&self, item: u32) -> Company {
+    /// with a fifth more. It counts on what its customers want each day (`wanted`).
+    fn new_trade(&self, item: u32, wanted: f64) -> Company {
         let template = new_trade_making(item).expect("a trade nobody practises makes it");
         let price = self.starting_price(&template);
         let factory = Factory {
             name: self.new_company_name(&template.name),
             recipes: template.recipes,
         };
-        let wanted = self.unserved.get(&item).copied().unwrap_or(0.0);
         let mut company = Company::new(factory, price, wanted);
         company.wage = self.going_wage();
         company
@@ -423,7 +577,8 @@ impl Nation {
     /// if more. A farm needs a year of its costs, seed included, until its first harvest;
     /// another company, the founder's wage and the inputs of what it plans to make until
     /// its first batch is ready: nearly a year for a pig farm, nothing more for a bakery.
-    fn founding_capital(&self, company: &Company) -> f64 {
+    /// A founder who waits `wait` days for an input also pays their wage meanwhile.
+    fn founding_capital(&self, company: &Company, wait: Day) -> f64 {
         let capital = CAPITAL_BREADS * self.bread_price();
         let recipe = company.recipe();
         let prices = self.prices();
@@ -436,9 +591,9 @@ impl Nation {
             let batch = recipe.labor * company.wage + inputs;
             return capital.max(company.land as f64 * batch);
         }
-        let waiting = (recipe.days.max(1) - 1) as f64;
-        let batches = company.planned_output / recipe.net_output() * waiting;
-        capital.max(waiting * company.wage + batches * inputs)
+        let making = (recipe.days.max(1) - 1) as f64;
+        let batches = company.planned_output / recipe.net_output() * making;
+        capital.max((wait as f64 + making) * company.wage + batches * inputs)
     }
 
     /// A name for a new company of the same trade as `template`: "bakery 3" after
@@ -487,13 +642,11 @@ impl Nation {
                 citizen.employer = None;
             }
         }
-        let company = &mut self.companies[c];
+        // Its money pays back what it can, and the bank loses the rest (see finance.rs)
+        let company = &self.companies[c];
         let repaid = company.debt.min(company.bank_account.balance);
-        let wiped = company.debt - repaid;
-        company.bank_account.balance -= repaid;
-        company.debt = 0.0;
-        company.loans.clear();
-        company.defaulted = false;
+        self.write_off(c, repaid);
+        let company = &mut self.companies[c];
         let left = std::mem::take(&mut company.bank_account.balance);
         company.closed = true;
         company.planned_output = 0.0;
@@ -502,9 +655,6 @@ impl Nation {
         company.stock_cost = 0.0;
         company.work_cost = 0.0;
         let owner = company.owner;
-
-        // The bank passes on to the central bank what it gets back, and loses the rest
-        self.write_off(repaid, wiped);
         match owner.and_then(|id| self.citizens.iter_mut().find(|c| c.id == id)) {
             Some(citizen) => citizen.bank_account.balance += left,
             None => self.treasury.balance += left,
@@ -548,13 +698,13 @@ impl Nation {
 }
 
 /// The first day a founding loan is paid back: once its first goods are made. That is
-/// the next day for most trades, but for a farm its next harvest, and for a pig farm
-/// 300 days later.
-fn first_instalment_day(company: &Company, today: Day) -> Day {
+/// the next day for most trades, but for a farm its next harvest, for a pig farm 300
+/// days later, and later still for a company that waits `wait` days for an input.
+fn first_instalment_day(company: &Company, today: Day, wait: Day) -> Day {
     if company.recipe().season.is_some() {
         today + company.days_until_harvest(today)
     } else {
-        today + company.recipe().days.max(1)
+        today + wait + company.recipe().days.max(1)
     }
 }
 
@@ -581,12 +731,12 @@ mod tests {
     use super::*;
     use crate::law::Legislation;
     use crate::world::economy::{
-        BREAD, CHARCUTERIE, FLOUR, LOANS, PORK, Recipe, SALT, WATER, WHEAT, YEAST,
+        BRAN, BREAD, CHARCUTERIE, FLOUR, LOANS, PORK, Recipe, SALT, WATER, WHEAT, YEAST,
     };
     use crate::world::finance::{FOUNDING_LOAN_DAYS, MAX_LOAN_DAYS};
     use crate::world::genome::Genome;
     use crate::world::people::Gender;
-    use crate::world::trades::charcuterie;
+    use crate::world::trades::{charcuterie, pig_farm};
 
     fn rng() -> StdRng {
         StdRng::seed_from_u64(1)
@@ -654,7 +804,7 @@ mod tests {
     /// The entrepreneur of `nation_with_entrepreneur` founds a second bakery.
     fn found_a_bakery(nation: &mut Nation) -> usize {
         let trade = nation.spot(Signal::Gain).expect("room for a second bakery");
-        nation.found_company(0, &trade)
+        nation.found_company(0, &trade, 0).unwrap()
     }
 
     fn draws(daring: f64, signal: Signal, rng: &mut StdRng) -> usize {
@@ -721,6 +871,21 @@ mod tests {
     }
 
     #[test]
+    fn a_founder_does_not_borrow_when_the_company_would_not_earn_the_interest() {
+        // A second bakery would sell 150 breads a day at 0.95, for a cost of 0.01 at
+        // today's prices (nobody sells flour here): about 51 500 a year. It needs 100
+        let mut nation = nation_with_entrepreneur(0.0);
+        nation.rates.founding = 1_000.0; // 100 000 % a year: 100 000 of interest on 100
+        let trade = nation.spot(Signal::Gain).unwrap();
+        assert_eq!(nation.found_company(0, &trade, 0), None);
+        assert_eq!(nation.companies.len(), 2); // nothing founded, nothing borrowed
+
+        // With savings above the capital, they borrow nothing and found it
+        nation.citizens[0].bank_account.balance = 200.0;
+        assert!(nation.found_company(0, &trade, 0).is_some());
+    }
+
+    #[test]
     fn a_new_farm_borrows_a_year_of_costs_and_pays_back_after_its_first_harvest() {
         let mut nation = nation_with_entrepreneur(200.0);
         nation.companies.push(farm()); // company 2
@@ -729,7 +894,7 @@ mod tests {
             .into_iter()
             .find(|t| t.companies == [2])
             .unwrap();
-        let new = nation.found_company(0, &trade);
+        let new = nation.found_company(0, &trade, 0).unwrap();
 
         // Founded on day 0: sown in October (day 273), harvested 280 days later
         let company = &nation.companies[new];
@@ -757,7 +922,7 @@ mod tests {
         let trade = nation.spot(Signal::Shortage).expect("a trade to found");
         assert_eq!(trade.item, CHARCUTERIE);
         assert!(trade.companies.is_empty());
-        let new = nation.found_company(0, &trade);
+        let new = nation.found_company(0, &trade, 0).unwrap();
 
         let company = &nation.companies[new];
         assert_eq!(company.factory.name, "charcuterie 1");
@@ -786,7 +951,7 @@ mod tests {
             .push(Company::new(factory("well", well), 0.01, 100.0));
         nation.unserved.insert(PORK, 3.0); // a charcutier wants 3 kg of pork a day
         let trade = nation.spot(Signal::Shortage).unwrap();
-        let new = nation.found_company(0, &trade);
+        let new = nation.found_company(0, &trade, 0).unwrap();
 
         // Its first pigs come after 300 days: until then, the founder's wage, and the water
         // of a pig every 25 days (nobody sells bran here)
@@ -912,7 +1077,10 @@ mod tests {
 
         // No buyer, no law: it closes, and the State inherits its money
         nation.day = TAKEOVER_DAYS;
-        assert_eq!(nation.settle_ownerless_companies(&Legislation::none()), 0);
+        assert_eq!(
+            nation.settle_ownerless_companies(&Legislation::none()),
+            (0, 0)
+        );
         assert!(nation.companies[new].closed);
         assert!((nation.treasury.balance - 100.0).abs() < 1e-9);
     }
@@ -981,7 +1149,7 @@ mod tests {
         let money = nation.companies[0].bank_account.balance;
 
         nation.day = TAKEOVER_DAYS;
-        assert_eq!(nation.settle_ownerless_companies(&merger_law()), 1);
+        assert_eq!(nation.settle_ownerless_companies(&merger_law()), (1, 0));
 
         // Its money, its debts, its goods and their cost, and its baker pass to bakery A
         assert!(nation.companies[new].closed);
@@ -998,15 +1166,163 @@ mod tests {
     }
 
     #[test]
+    fn a_law_keeps_public_a_company_without_buyer_that_is_the_only_one_of_its_trade() {
+        let nationalization = Legislation::parse(
+            "- law: nationalisation
+  rules:
+    - entity: Company
+      becomes: public
+      if: self.rivals == 0",
+        )
+        .unwrap();
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation);
+
+        // Bakery A still makes bread: the new one is not the only one, and closes
+        nation.day = TAKEOVER_DAYS;
+        assert_eq!(nation.settle_ownerless_companies(&nationalization), (0, 0));
+        assert!(nation.companies[new].closed);
+
+        // Without bakery A, the next one without buyer is kept, public
+        let mut nation = nation_with_entrepreneur(200.0);
+        let new = bakery_without_owner(&mut nation);
+        nation.companies[0].closed = true;
+        nation.day = TAKEOVER_DAYS;
+        assert_eq!(nation.settle_ownerless_companies(&nationalization), (0, 1));
+        let company = &nation.companies[new];
+        assert!(!company.closed);
+        assert!(!company.is_private());
+    }
+
+    #[test]
     fn without_a_public_company_of_its_trade_a_company_without_buyer_closes() {
         let mut nation = nation_with_entrepreneur(200.0);
         let new = bakery_without_owner(&mut nation);
         nation.companies[0].owner = Some(99); // bakery A is private too
 
         nation.day = TAKEOVER_DAYS;
-        assert_eq!(nation.settle_ownerless_companies(&merger_law()), 0);
+        assert_eq!(nation.settle_ownerless_companies(&merger_law()), (0, 0));
 
         assert!(nation.companies[new].closed);
         assert!((nation.treasury.balance - 100.0).abs() < 1e-9);
+    }
+
+    /// A company with 1 000 of `item` for sale, at 0.01.
+    fn seller(name: &str, item: u32) -> Company {
+        let recipe = Recipe {
+            outputs: vec![(item, 100.0)],
+            labor: 1.0,
+            days: 1,
+            ..Default::default()
+        };
+        let mut company = Company::new(factory(name, recipe), 0.01, 100.0);
+        company.inventory.add(item, 1_000.0);
+        company
+    }
+
+    /// A mill with 1 000 kg of bran to sell apart.
+    fn mill_with_bran() -> Company {
+        let recipe = Recipe {
+            inputs: vec![(WHEAT, 500.0)],
+            outputs: vec![(FLOUR, 390.0), (BRAN, 100.0)],
+            labor: 1.0,
+            days: 1,
+            season: None,
+        };
+        let mut mill = Company::new(factory("mill", recipe), 1.0, 390.0);
+        mill.inventory.add(BRAN, 1_000.0);
+        mill
+    }
+
+    #[test]
+    fn customers_turned_away_count_only_beyond_what_the_batches_in_progress_will_bring() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        // A charcutier asked the pig farm for 3 kg of pork today, and it had none
+        let mut farm = Company::new(pig_farm(), 1.0, 3.0);
+        farm.last_demand = 3.0;
+        nation.companies.push(farm);
+        let shortage = |nation: &Nation| {
+            let trades = nation.trades();
+            trades
+                .into_iter()
+                .find(|t| t.item == PORK)
+                .unwrap()
+                .shortage
+        };
+        assert_eq!(shortage(&nation), 3.0);
+
+        // Thirty pigs growing will bring 7.5 kg a day: no need for another pig farm
+        nation.companies[2].batches_in_progress = vec![200; 30];
+        assert_eq!(shortage(&nation), 0.0);
+    }
+
+    #[test]
+    fn an_input_is_for_sale_coming_or_missing() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        let mut well = seller("well", WATER);
+        well.inventory.stock.clear(); // none left this evening
+        well.last_sold = 50.0; // but it sold some today
+        nation.companies.push(well);
+        assert_eq!(nation.supply_of(WATER), Supply::ForSale);
+
+        nation.companies[2].last_sold = 0.0;
+        assert_eq!(nation.supply_of(WATER), Supply::Missing);
+
+        nation.day = 10;
+        nation.companies[2].batches_in_progress = vec![15, 12];
+        assert_eq!(nation.supply_of(WATER), Supply::Coming(2));
+    }
+
+    #[test]
+    fn an_entrepreneur_who_would_make_charcuterie_without_pork_founds_a_pig_farm_instead() {
+        let mut nation = nation_with_entrepreneur(200.0);
+        nation.companies.push(seller("well", WATER));
+        nation.companies.push(seller("salt works", SALT));
+        nation.companies.push(mill_with_bran());
+        // Citizens wished for 4 kg of charcuterie, and nobody makes pork
+        nation.unserved.insert(CHARCUTERIE, 4.0);
+        let spotted = nation.spot(Signal::Shortage).unwrap();
+        assert_eq!(spotted.item, CHARCUTERIE);
+
+        let (trade, wait) = nation.trade_to_found(spotted, 0.4, &mut rng()).unwrap();
+        assert_eq!((trade.item, wait), (PORK, 0));
+        let new = nation.found_company(0, &trade, wait).unwrap();
+
+        // It counts on the pork of 4 kg of charcuterie a day: 7.5 kg for 5.25
+        let company = &nation.companies[new];
+        assert_eq!(company.factory.name, "pig farm 1");
+        assert!((company.planned_output - 4.0 * 7.5 / 5.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn while_the_pigs_grow_a_prudent_founder_waits_and_a_daring_one_borrows_until_the_pork() {
+        let mut nation = nation_with_entrepreneur(200.0); // bread and wage at 1.0
+        nation.companies.push(seller("salt works", SALT));
+        // A pig farm whose first pigs are ready in 100 days: no pork for sale yet
+        let mut farm = Company::new(pig_farm(), 1.0, 3.0);
+        farm.batches_in_progress = vec![110, 100];
+        nation.companies.push(farm);
+        nation.unserved.insert(CHARCUTERIE, 4.0);
+        let spot = |nation: &Nation| nation.spot(Signal::Shortage).unwrap();
+
+        // Without Daring, they always wait; with all of it, they always found
+        let mut rng = rng();
+        assert!(
+            nation
+                .trade_to_found(spot(&nation), 0.0, &mut rng)
+                .is_none()
+        );
+        let (trade, wait) = nation.trade_to_found(spot(&nation), 1.0, &mut rng).unwrap();
+        assert_eq!((trade.item, wait), (CHARCUTERIE, 100));
+
+        // The founder borrows their wage until the pork comes and the first batch is
+        // dried, with the pork and salt of the batches started meanwhile, and pays
+        // nothing back before
+        let new = nation.found_company(0, &trade, wait).unwrap();
+        let company = &nation.companies[new];
+        let inputs = 7.5 * 1.0 + 0.45 * 0.01;
+        let capital = (100.0 + 89.0) * 1.0 + 4.0 / 5.25 * 89.0 * inputs;
+        assert!((company.bank_account.balance - capital).abs() < 1e-9);
+        assert_eq!(company.loans[0].first_due, 100 + 90);
     }
 }

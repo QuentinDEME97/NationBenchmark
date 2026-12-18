@@ -7,7 +7,7 @@
 use super::economy::{BankAccount, item, item_named};
 use super::nation::Nation;
 use super::people::Citizen;
-use crate::calendar::{Day, is_winter, year_of};
+use crate::calendar::{DAYS_PER_YEAR, Day, is_winter, year_of};
 use crate::law::{EntityKind, EntityRef, Relation, World};
 
 impl Nation {
@@ -116,6 +116,10 @@ impl World for Nation {
                 let owner = self.companies.get(company).and_then(|c| c.owner);
                 self.citizens_where(|c| Some(c.id) == owner)
             }
+            (Relation::Bank, _) => match self.bank() {
+                Some(bank) => vec![EntityRef::Company(bank)],
+                None => vec![],
+            },
             (Relation::Public, EntityRef::Company(company)) => {
                 match self.public_company_of(company) {
                     Some(public) => vec![EntityRef::Company(public)],
@@ -167,6 +171,16 @@ impl World for Nation {
                     "workers" => self.workers_of(index) as f64,
                     "private" => truth(company.is_private()),
                     "ownerless" => truth(company.ownerless_since.is_some()),
+                    "age" => (self.day - company.founded).div_euclid(DAYS_PER_YEAR) as f64,
+                    "profit" => company.profit,
+                    "wages" => company.wage_bill,
+                    "credit" => self.credit_room(index),
+                    // The other open companies that make what it makes
+                    "rivals" => self
+                        .producers_of(company.output())
+                        .iter()
+                        .filter(|&&other| other != index)
+                        .count() as f64,
                     _ => 0.0,
                 }
             }
@@ -223,6 +237,8 @@ impl World for Nation {
                 .count() as f64,
             "year" => year_of(today) as f64,
             "winter" => truth(is_winter(today)),
+            "bank_rate" => self.rates.bank,
+            "founding_rate" => self.rates.founding,
             // The statistics of the last year closed, and today's unemployment
             "gdp_per_capita" | "inflation" | "unemployment_rate" | "budget_balance"
             | "public_debt_ratio" => self.statistic(name),
@@ -459,5 +475,62 @@ mod tests {
 
         // A month's average: 30 received today is 1.0 a day
         assert!((nation.citizens[0].other_income - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn laws_see_how_old_a_company_is_what_it_earned_this_year_and_what_it_could_borrow() {
+        use crate::world::economy::{BankAccount, Company, Factory, LOANS, Recipe, WATER};
+
+        let mut nation = family();
+        let company = |name: &str, item| {
+            let recipe = Recipe {
+                outputs: vec![(item, 100.0)],
+                labor: 1.0,
+                days: 1,
+                ..Default::default()
+            };
+            let factory = Factory {
+                name: name.to_string(),
+                recipes: vec![recipe],
+            };
+            Company::new(factory, 0.5, 100.0)
+        };
+        let mut well = company("well", WATER);
+        well.founded = 100;
+        nation.companies.push(well);
+        let well = EntityRef::Company(0);
+
+        // Founded on day 100: a year old on day 465
+        nation.day = 464;
+        assert_eq!(nation.field(well, "age"), 0.0);
+        nation.day = 465;
+        assert_eq!(nation.field(well, "age"), 1.0);
+
+        // It sells 10 L at 0.5 that cost 0.2 each to make: it earned 3 this year, until
+        // the first of January
+        let seller = &mut nation.companies[0];
+        seller.inventory.add(WATER, 100.0);
+        seller.stock_cost = 20.0;
+        seller.sell(10.0, &mut BankAccount { balance: 100.0 }, f64::INFINITY);
+        assert!((nation.field(well, "profit") - 3.0).abs() < 1e-9);
+        nation.companies[0].start_day(2 * DAYS_PER_YEAR);
+        assert_eq!(nation.field(well, "profit"), 0.0);
+
+        // Without a bank it can borrow nothing; with one, as long as its instalments stay
+        // under 35 % of its sales of 50 a day
+        nation.companies[0].wage_bill = 2.0;
+        assert_eq!(nation.field(well, "wages"), 2.0);
+        assert_eq!(nation.field(well, "credit"), 0.0);
+        nation.companies.push(company("bank", LOANS));
+        assert!((nation.field(well, "credit") - 0.35 * 50.0 * 365.0).abs() < 1e-6);
+
+        // The laws can name the bank, and count the other companies that make water
+        assert_eq!(
+            nation.related(EntityRef::State, Relation::Bank),
+            [EntityRef::Company(1)]
+        );
+        assert_eq!(nation.field(well, "rivals"), 0.0);
+        nation.companies.push(company("well 2", WATER));
+        assert_eq!(nation.field(well, "rivals"), 1.0);
     }
 }

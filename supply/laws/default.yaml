@@ -1,9 +1,10 @@
 # Constitution par défaut de la nation.
 #
-# Chaque loi a un nom et une ou plusieurs règles. Une règle dit qui (entity, et makes
-# pour ne viser que les entreprises qui fabriquent certains produits), fait quoi (pays,
-# pays_at_least, cannot, adds_to_price ou merges_into), envers qui (to ou who), et à
-# quelle condition (if). Les lois s'appliquent chaque jour, dans l'ordre de ce fichier.
+# Chaque loi a un nom, unique, et une ou plusieurs règles. Une règle dit qui (entity, et
+# makes pour ne viser que les entreprises qui fabriquent certains produits), fait quoi
+# (pays, pays_at_least, cannot, adds_to_price, merges_into, ou exempt_from pour exonérer
+# d'une autre loi, en tout ou en partie avec share), envers qui (to ou who), et à quelle
+# condition (if). Les lois s'appliquent chaque jour, dans l'ordre de ce fichier.
 # Le langage est décrit dans la documentation « Rust Supply — le langage des lois ».
 
 # Les entreprises publiques appartiennent à tous : chaque jour, elles reversent 10 % de

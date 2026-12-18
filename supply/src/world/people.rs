@@ -58,6 +58,9 @@ pub const OUTING_SPENDING_OFFSET: f64 = 0.4;
 // (a budget that does not pay it stays home), at most four
 pub const MIN_BEER_PER_EVENING: f64 = 0.25;
 pub const MAX_BEER_PER_EVENING: f64 = 1.0;
+// A litre of beer, about 400 kcal, feeds 0.4 of a day: the inn brews it from a quarter
+// of a kilo of wheat
+pub const BEER_FOOD_DAYS: f64 = 0.4;
 // What a citizen eats of charcuterie in an evening, in kilos: 50 to 200 g. A kilo, about
 // 4 000 kcal (dry sausage), feeds 4 days, as a bread of a third of a kilo of flour, about
 // 1 200 kcal, feeds 1.2 (`BREAD_FOOD_DAYS`).
@@ -80,7 +83,7 @@ pub const PLEASURES: [Pleasure; 2] = [
         item: BEER,
         least: MIN_BEER_PER_EVENING,
         most: MAX_BEER_PER_EVENING,
-        food_days: 0.0,
+        food_days: BEER_FOOD_DAYS,
     },
     Pleasure {
         item: CHARCUTERIE,
@@ -801,6 +804,17 @@ mod tests {
         citizen.live_one_day(1.0 / 3.0);
         assert!(!citizen.ate_today);
         assert!(citizen.food_reserve < FOOD_RESERVE_DAYS);
+    }
+
+    #[test]
+    fn after_a_litre_of_beer_a_citizen_buys_two_thirds_of_a_bread() {
+        let mut citizen = adult();
+        citizen.evening_food = MAX_BEER_PER_EVENING * BEER_FOOD_DAYS; // 0.4 of a day
+        assert!((citizen.bread_wanted() - 2.0 / 3.0).abs() < 1e-9);
+
+        citizen.live_one_day(2.0 / 3.0);
+        assert!(citizen.ate_today);
+        assert_eq!(citizen.food_reserve, FOOD_RESERVE_DAYS);
     }
 
     #[test]

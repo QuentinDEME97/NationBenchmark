@@ -51,6 +51,11 @@ impl EntityKind {
                 "workers",
                 "private",
                 "ownerless",
+                "age",
+                "profit",
+                "wages",
+                "credit",
+                "rivals",
             ],
             EntityKind::State => &["treasury", "debt"],
         }
@@ -93,12 +98,14 @@ pub enum Relation {
     Adults,
     /// From anyone: every company still open
     Companies,
+    /// From anyone: the bank (none if the nation has no bank)
+    Bank,
     /// From anyone: the State
     State,
 }
 
 impl Relation {
-    pub const ALL: [Relation; 11] = [
+    pub const ALL: [Relation; 12] = [
         Relation::Employees,
         Relation::Owner,
         Relation::Public,
@@ -109,6 +116,7 @@ impl Relation {
         Relation::Citizens,
         Relation::Adults,
         Relation::Companies,
+        Relation::Bank,
         Relation::State,
     ];
 
@@ -125,6 +133,7 @@ impl Relation {
             Relation::Citizens => "citizens",
             Relation::Adults => "adults",
             Relation::Companies => "companies",
+            Relation::Bank => "bank",
             Relation::State => "State",
         }
     }
@@ -142,7 +151,11 @@ impl Relation {
             Relation::Employer | Relation::Children | Relation::Parents | Relation::Partner => {
                 Some(EntityKind::Citizen)
             }
-            Relation::Citizens | Relation::Adults | Relation::Companies | Relation::State => None,
+            Relation::Citizens
+            | Relation::Adults
+            | Relation::Companies
+            | Relation::Bank
+            | Relation::State => None,
         }
     }
 
@@ -156,7 +169,9 @@ impl Relation {
             | Relation::Partner
             | Relation::Citizens
             | Relation::Adults => EntityKind::Citizen,
-            Relation::Employer | Relation::Companies | Relation::Public => EntityKind::Company,
+            Relation::Employer | Relation::Companies | Relation::Public | Relation::Bank => {
+                EntityKind::Company
+            }
             Relation::State => EntityKind::State,
         }
     }
@@ -212,10 +227,12 @@ pub const ITEMS: [&str; 11] = [
     "charcuterie",
 ];
 
-/// Numbers about the whole nation: `nation.population`. The last five are statistics of
-/// the last year closed (today's for unemployment): see `world/accounts.rs`, whose other
-/// statistics only the logs read.
-pub const NATION_FIELDS: [&str; 20] = [
+/// Numbers about the whole nation: `nation.population`. `bank_rate` and `founding_rate`
+/// are the bank's yearly rates (0.05 = 5 %) for a loan for wages or inputs and for a
+/// loan that founds a company. The last five are statistics of the last year closed
+/// (today's for unemployment): see `world/accounts.rs`, whose other statistics only the
+/// logs read.
+pub const NATION_FIELDS: [&str; 22] = [
     "population",
     "adults",
     "children",
@@ -231,6 +248,8 @@ pub const NATION_FIELDS: [&str; 20] = [
     "private_companies",
     "year",
     "winter",
+    "bank_rate",
+    "founding_rate",
     "gdp_per_capita",
     "inflation",
     "unemployment_rate",

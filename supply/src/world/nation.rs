@@ -9,7 +9,7 @@ use super::economy::{
     BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
     WAGE_DOWN, WAGE_UP, WHEAT, spoils_overnight,
 };
-use super::finance::Rates;
+use super::finance::{BankCosts, Rates};
 use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
     BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, GRIEF_PARENT, GRIEF_PARTNER_OR_CHILD,
@@ -36,8 +36,11 @@ pub struct Nation {
     pub day: Day,
     /// Next free citizen id (ids are never reused)
     pub next_id: u32,
-    /// Yearly interest rates of the central bank and of the bank (set in `main.rs`)
+    /// Yearly interest rates of the central bank (set in `main.rs`) and of the bank,
+    /// which follow what lending costs it (see finance.rs)
     pub rates: Rates,
+    /// What lending costs the bank, on average over about a year
+    pub bank_costs: BankCosts,
     /// What the State owes the central bank (see `finance.rs`)
     pub state_debt: f64,
     /// Interest the State has run up this year, paid on the last day of the year
@@ -80,10 +83,12 @@ pub struct Report {
     pub founded: u32,
     pub closed: u32,
     /// Owners who left a company that could not pay them; companies taken over by an
-    /// entrepreneur, and merged into a public company (see enterprise.rs)
+    /// entrepreneur, merged into a public company, and kept as public companies by a law
+    /// (see enterprise.rs)
     pub abandoned: u32,
     pub taken_over: u32,
     pub merged: u32,
+    pub nationalized: u32,
     /// Money moved by each law, in the order of the law file
     pub law_payments: Vec<f64>,
 }
@@ -102,6 +107,7 @@ impl Report {
         self.abandoned += other.abandoned;
         self.taken_over += other.taken_over;
         self.merged += other.merged;
+        self.nationalized += other.nationalized;
         self.add_law_payments(&other.law_payments);
     }
 
@@ -172,7 +178,7 @@ impl Nation {
 
     /// The open companies that sell this item: as what they make, or as their by-product
     /// (the mills' bran).
-    fn sellers_of(&self, item: u32) -> Vec<usize> {
+    pub(super) fn sellers_of(&self, item: u32) -> Vec<usize> {
         let sells =
             |company: &Company| company.output() == item || company.byproduct() == Some(item);
         (0..self.companies.len())
@@ -331,8 +337,9 @@ impl Nation {
         let open_at_dawn = self.open_companies();
 
         // Work
+        let today = self.day;
         for company in &mut self.companies {
-            company.start_day();
+            company.start_day(today);
         }
         self.unserved.clear();
         for citizen in &mut self.citizens {
@@ -350,8 +357,9 @@ impl Nation {
         report.evenings += evenings;
 
         // Evening: what the companies owe (wages, then interest), their prices and
-        // plans for tomorrow, then what they pay back on their debts (see finance.rs),
-        // and the owners' share of the private companies' profits (see enterprise.rs)
+        // plans for tomorrow, then what they pay back on their debts and the bank's
+        // rates for tomorrow (see finance.rs), and the owners' share of the private
+        // companies' profits (see enterprise.rs)
         let abandoned = self.pay_wages(legislation);
         report.abandoned += abandoned;
         self.accounts.failures += f64::from(abandoned);
@@ -359,6 +367,7 @@ impl Nation {
         self.close_day();
         self.repay_debts();
         self.check_bankruptcies();
+        self.set_bank_rates();
         self.pay_owners();
 
         // The laws: taxes, benefits, dividends... whatever the law file says
@@ -376,10 +385,11 @@ impl Nation {
         report.cold += cold;
 
         // Entrepreneurs found companies or take over those without owner, and those
-        // that waited in vain merge or close (see enterprise.rs)
+        // that waited in vain merge, become public or close (see enterprise.rs)
         report.taken_over += self.found_companies(rng);
-        let merged = self.settle_ownerless_companies(legislation);
+        let (merged, nationalized) = self.settle_ownerless_companies(legislation);
         report.merged += merged;
+        report.nationalized += nationalized;
         let founded = self.companies.len() - companies_at_dawn;
         report.founded += founded as u32;
         self.accounts.founded += founded as f64;
@@ -901,7 +911,6 @@ impl Nation {
                 wages[c] += citizen.wage_today;
             }
         }
-        let daily_rate = self.rates.bank / DAYS_PER_YEAR as f64;
         for (c, company) in self.companies.iter_mut().enumerate() {
             if company.is_bank() || company.closed {
                 continue; // the bank sells no goods, a closed company neither: no price, no plan
@@ -910,11 +919,12 @@ impl Nation {
             let output = company.output();
             if spoils_overnight(output) {
                 company.inventory.stock.insert(output, 0.0);
-                company.stock_cost = 0.0; // thrown away: what it cost is lost
+                company.profit -= company.stock_cost; // thrown away: what it cost is lost
+                company.stock_cost = 0.0;
             }
             let unit_cost = company.recipe().unit_cost(&prices, company.wage);
             // A loan paid back is no cost: the money borrowed was counted when it was spent
-            let paid_today = wages[c] + company.debt * daily_rate;
+            let paid_today = wages[c] + company.interest_per_day();
             company.count_costs(paid_today);
             company.adjust_market(today, left, unit_cost);
         }
@@ -953,6 +963,9 @@ impl Nation {
         for citizen in &mut self.citizens {
             citizen.wage_today = 0.0;
         }
+        for company in &mut self.companies {
+            company.wage_bill = 0.0;
+        }
         let bread_price = self.bread_price();
         let mut abandoned = 0;
 
@@ -967,6 +980,7 @@ impl Nation {
                         legislation.minimum_payment(self, EntityRef::Company(c), worker);
                     self.companies[c].wage.max(legal_minimum)
                 };
+                self.companies[c].wage_bill += wage;
 
                 let lacking = wage - self.companies[c].bank_account.balance;
                 if lacking > 0.0 {
@@ -1504,6 +1518,7 @@ mod tests {
             nation.companies[0].bank_account.balance,
             COMPANY_START_MONEY - 4.0
         );
+        assert_eq!(nation.companies[0].wage_bill, 4.0); // what the laws see as its wages
     }
 
     #[test]
@@ -1863,15 +1878,11 @@ mod tests {
         nation.rates = Rates {
             central_bank: 0.02,
             bank: 0.05,
+            founding: 0.05,
         };
         let bakery = &mut nation.companies[0];
         bakery.debt = 365.0; // an instalment of 1 a day
-        bakery.loans = vec![Loan {
-            left: 365.0,
-            start_day: 0,
-            first_due: 0,
-            end_day: 364.0,
-        }];
+        bakery.loans = vec![Loan::new(365.0, false, 0.05, 0, 0, 364.0)];
         assert!((bakery.instalments(0) - 1.0).abs() < 1e-9);
 
         nation.close_day();
@@ -2260,6 +2271,7 @@ mod tests {
         nation.rates = Rates {
             central_bank: 0.02,
             bank: 0.05,
+            founding: 0.05,
         };
         let money_at_start = nation.total_money();
         let mut report = Report::default();

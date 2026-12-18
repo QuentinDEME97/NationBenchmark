@@ -18,12 +18,13 @@
 //!
 //! The columns use the names of the laws: `nation.<name>`, `price.<item>`,
 //! `State.<name>`, and `<company name>.<name>` (what `self.<name>` gives in a rule about
-//! that company). Eleven names count what happened since the previous line: `births`,
+//! that company). Twelve names count what happened since the previous line: `births`,
 //! `deaths`, `starved`, `cold`, `couples`, `evenings` (evenings out: beer, charcuterie),
 //! `founded` and `closed` (companies founded by citizens, and closed for good),
 //! `abandoned` (owners who left a company that could not pay them), `taken_over` and
 //! `merged` (companies without owner taken over by an entrepreneur, or merged into a
-//! public company).
+//! public company), `nationalized` (companies without owner that a law keeps open as
+//! public companies).
 //! `law.<law name>` is the money a law moved since the previous line.
 //!
 //! The logs also read every statistic of the year (see `world/accounts.rs`), as
@@ -47,7 +48,7 @@ use crate::law::{EntityKind, EntityRef, ITEMS, NATION_FIELDS, World, entity_valu
 use crate::world::{Nation, Report, STATISTICS, Trait};
 
 /// Names that count what happened since the previous line.
-const COUNTS: [&str; 11] = [
+const COUNTS: [&str; 12] = [
     "births",
     "deaths",
     "starved",
@@ -59,6 +60,7 @@ const COUNTS: [&str; 11] = [
     "abandoned",
     "taken_over",
     "merged",
+    "nationalized",
 ];
 
 /// A log file as written, before it is checked.
@@ -281,6 +283,7 @@ impl Column {
                 "abandoned" => period.abandoned,
                 "taken_over" => period.taken_over,
                 "merged" => period.merged,
+                "nationalized" => period.nationalized,
                 _ => 0, // the names were checked when the file was read
             }),
             Column::Law(None) => 0.0,
@@ -493,9 +496,10 @@ columns:
             "`bakery C.price`: no company named \"bakery C\" (companies: farm, bakery A)"
         );
         assert_eq!(
-            error("columns: [farm.profit]"),
-            "`farm.profit`: unknown name `profit` (known: money, spare_money, price, wage, \
-             debt, workers, private, ownerless, employees, owner, public)"
+            error("columns: [farm.colour]"),
+            "`farm.colour`: unknown name `colour` (known: money, spare_money, price, wage, \
+             debt, workers, private, ownerless, age, profit, wages, credit, rivals, employees, \
+             owner, public)"
         );
         assert_eq!(
             error("columns: [State.money]"),

@@ -40,6 +40,9 @@ struct RuleText {
     cannot: Option<String>,
     adds_to_price: Option<String>,
     merges_into: Option<String>,
+    exempt_from: Option<String>,
+    share: Option<String>,
+    becomes: Option<String>,
     to: Option<String>,
     who: Option<String>,
     #[serde(rename = "if")]
@@ -51,7 +54,51 @@ struct RuleText {
 pub fn read_laws(text: &str) -> Result<Vec<Law>, String> {
     check_no_leading_bang(text)?;
     let laws: Vec<LawText> = serde_saphyr::from_str(text).map_err(|error| error.to_string())?;
-    laws.into_iter().map(check_law).collect()
+    let laws = laws
+        .into_iter()
+        .map(check_law)
+        .collect::<Result<Vec<Law>, String>>()?;
+    check_names(&laws)?;
+    Ok(laws)
+}
+
+/// Two laws may not have the same name, and an exemption must name another law that
+/// asks something of the same kind of entity.
+fn check_names(laws: &[Law]) -> Result<(), String> {
+    for (index, law) in laws.iter().enumerate() {
+        if laws[..index].iter().any(|other| other.name == law.name) {
+            return Err(format!("two laws are named \"{}\"", law.name));
+        }
+    }
+    for law in laws {
+        for (index, rule) in law.rules.iter().enumerate() {
+            let Verb::ExemptFrom { law: exempted, .. } = &rule.verb else {
+                continue;
+            };
+            let problem =
+                |error: String| format!("law \"{}\", rule {}: {error}", law.name, index + 1);
+            if *exempted == law.name {
+                return Err(problem("a law cannot exempt from itself".to_string()));
+            }
+            let Some(other) = laws.iter().find(|other| other.name == *exempted) else {
+                let names: Vec<&str> = laws.iter().map(|other| other.name.as_str()).collect();
+                return Err(problem(format!(
+                    "no law is named \"{exempted}\" (laws: {})",
+                    names.join(", ")
+                )));
+            };
+            let asks = |other: &Rule| {
+                other.entity == rule.entity && !matches!(other.verb, Verb::ExemptFrom { .. })
+            };
+            if !other.rules.iter().any(asks) {
+                return Err(problem(format!(
+                    "\"{exempted}\" asks nothing of a {}",
+                    rule.entity.name()
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// YAML reads a value that starts with `!` as a "tag", not as text, then complains
@@ -59,7 +106,7 @@ pub fn read_laws(text: &str) -> Result<Vec<Law>, String> {
 fn check_no_leading_bang(text: &str) -> Result<(), String> {
     for (index, line) in text.lines().enumerate() {
         let line = line.trim_start().trim_start_matches("- ");
-        for key in ["if:", "pays:", "pays_at_least:", "adds_to_price:"] {
+        for key in ["if:", "pays:", "pays_at_least:", "adds_to_price:", "share:"] {
             let value = line.strip_prefix(key).unwrap_or("");
             if value.trim_start().starts_with('!') {
                 return Err(format!(
@@ -122,6 +169,8 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         ("cannot", &text.cannot),
         ("adds_to_price", &text.adds_to_price),
         ("merges_into", &text.merges_into),
+        ("exempt_from", &text.exempt_from),
+        ("becomes", &text.becomes),
     ];
     let verbs: Vec<&str> = written
         .iter()
@@ -130,7 +179,9 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         .collect();
     if verbs.is_empty() {
         return Err(
-            "no verb: write pays, pays_at_least, cannot, adds_to_price or merges_into".to_string(),
+            "no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from \
+             or becomes"
+                .to_string(),
         );
     }
     if verbs.len() > 1 {
@@ -140,6 +191,15 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         ));
     }
     let verb_name = verbs[0];
+    if verb_name == "exempt_from" {
+        return check_exemption(text, entity);
+    }
+    if verb_name == "becomes" {
+        return check_nationalization(text, entity);
+    }
+    if text.share.is_some() {
+        return Err("`share` only goes with `exempt_from`".to_string());
+    }
 
     // Who the rule is about: `to:` for a payment, `who:` for an action, and for a merger
     // the company it merges into, which the verb names itself
@@ -276,6 +336,83 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         condition,
         every,
     })
+}
+
+/// An exemption: the entities it is about pay a law less (`share`), or not at all. It
+/// speaks of `self` only: the law it names may have targets of several kinds.
+fn check_exemption(text: RuleText, entity: EntityKind) -> Result<Rule, String> {
+    if text.to.is_some() || text.who.is_some() {
+        return Err("`exempt_from` names the law it exempts from: no `to:` or `who:`".to_string());
+    }
+    if text.every.is_some() {
+        return Err("`every` only goes with `pays`".to_string());
+    }
+    let condition = match &text.condition {
+        Some(condition) => Some(check_self_formula("if", condition, entity)?),
+        None => None,
+    };
+    let share = match &text.share {
+        Some(share) => Some(check_self_formula("share", share, entity)?),
+        None => None,
+    };
+    Ok(Rule {
+        entity,
+        makes: check_makes(text.makes, entity)?,
+        verb: Verb::ExemptFrom {
+            law: text.exempt_from.unwrap_or_default(),
+            share,
+        },
+        targets: Relation::State,
+        condition,
+        every: Every::Day,
+    })
+}
+
+/// A nationalization: a company that waited in vain for a buyer becomes public instead
+/// of closing. Like an exemption, it speaks of `self` only.
+fn check_nationalization(text: RuleText, entity: EntityKind) -> Result<Rule, String> {
+    if entity != EntityKind::Company {
+        return Err("`becomes` goes with `entity: Company`".to_string());
+    }
+    if text.becomes.as_deref() != Some("public") {
+        return Err(
+            "`becomes` only knows `public`: the company stays open, owned by the State".to_string(),
+        );
+    }
+    if text.to.is_some() || text.who.is_some() {
+        return Err("`becomes` needs no `to:` or `who:`".to_string());
+    }
+    if text.every.is_some() {
+        return Err("`every` only goes with `pays`".to_string());
+    }
+    let condition = match &text.condition {
+        Some(condition) => Some(check_self_formula("if", condition, entity)?),
+        None => None,
+    };
+    Ok(Rule {
+        entity,
+        makes: check_makes(text.makes, entity)?,
+        verb: Verb::BecomesPublic,
+        targets: Relation::State,
+        condition,
+        every: Every::Day,
+    })
+}
+
+/// A formula that speaks of the entity alone (`self.`, `price.`, `nation.`), for a rule
+/// without targets, such as an exemption or a nationalization.
+fn check_self_formula(key: &str, formula: &str, entity: EntityKind) -> Result<Expr, String> {
+    let parsed = Expr::parse(formula).map_err(|error| format!("in `{key}: {formula}`: {error}"))?;
+    let speaks_of_a_target = parsed
+        .variables()
+        .iter()
+        .any(|variable| variable.scope == Scope::Target);
+    if speaks_of_a_target {
+        return Err(format!(
+            "in `{key}: {formula}`: this rule only sees `self.`, `price.` and `nation.`"
+        ));
+    }
+    check_formula(key, formula, entity, Relation::State)
 }
 
 /// `makes:` picks companies by what they make: every name must be a known item.
@@ -506,7 +643,7 @@ mod tests {
                   rules:
                     - entity: Company
                       to: employees",
-                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot, adds_to_price or merges_into",
+                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from or becomes",
             ),
             (
                 "
@@ -534,7 +671,7 @@ mod tests {
                       pays: 1
                       to: employes",
                 "law \"L\", rule 1: unknown relation `employes` (known: employees, owner, public, \
-                 employer, children, parents, partner, citizens, adults, companies, State)",
+                 employer, children, parents, partner, citizens, adults, companies, bank, State)",
             ),
             (
                 "
@@ -692,6 +829,133 @@ mod tests {
 
         for (text, expected) in cases {
             assert_eq!(error(text), expected);
+        }
+    }
+
+    #[test]
+    fn an_exemption_rule_is_read() {
+        let laws = read_laws(
+            "- law: TVA
+  rules:
+    - entity: Company
+      adds_to_price: self.price * 0.2
+      to: State
+- law: jeune entreprise
+  rules:
+    - entity: Company
+      exempt_from: TVA
+      share: 1 - self.age / 3
+      if: self.private and self.age < 3",
+        )
+        .unwrap();
+        let rule = &laws[1].rules[0];
+
+        assert!(matches!(&rule.verb, Verb::ExemptFrom { law, share: Some(_) } if law == "TVA"));
+        assert!(rule.condition.is_some());
+        assert!(!laws[1].moves_money());
+    }
+
+    #[test]
+    fn a_nationalization_rule_is_read_and_its_mistakes_explained() {
+        let laws = read_laws(
+            "- law: nationalisation
+  rules:
+    - entity: Company
+      becomes: public
+      if: self.rivals == 0",
+        )
+        .unwrap();
+        assert!(matches!(laws[0].rules[0].verb, Verb::BecomesPublic));
+
+        let rule = |rule: &str| error(&format!("- law: N\n  rules:\n    - {rule}"));
+        assert_eq!(
+            rule("entity: Company\n      becomes: private"),
+            "law \"N\", rule 1: `becomes` only knows `public`: the company stays open, owned by the State"
+        );
+        assert_eq!(
+            rule("entity: Citizen\n      becomes: public"),
+            "law \"N\", rule 1: `becomes` goes with `entity: Company`"
+        );
+        assert_eq!(
+            rule("entity: Company\n      becomes: public\n      to: State"),
+            "law \"N\", rule 1: `becomes` needs no `to:` or `who:`"
+        );
+    }
+
+    #[test]
+    fn mistakes_in_an_exemption_are_explained() {
+        let tax = "
+                - law: impôt
+                  rules:
+                    - entity: Citizen
+                      pays: 1
+                      to: State";
+        let cases = [
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Citizen
+                      exempt_from: impot",
+                "law \"aide\", rule 1: no law is named \"impot\" (laws: impôt, aide)",
+            ),
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Company
+                      exempt_from: impôt",
+                "law \"aide\", rule 1: \"impôt\" asks nothing of a Company",
+            ),
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Citizen
+                      exempt_from: impôt
+                      to: State",
+                "law \"aide\", rule 1: `exempt_from` names the law it exempts from: no `to:` or `who:`",
+            ),
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Citizen
+                      exempt_from: impôt
+                      if: target.adult",
+                "law \"aide\", rule 1: in `if: target.adult`: this rule only sees `self.`, \
+                 `price.` and `nation.`",
+            ),
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Citizen
+                      pays: 1
+                      to: State
+                      share: 0.5",
+                "law \"aide\", rule 1: `share` only goes with `exempt_from`",
+            ),
+            (
+                "
+                - law: aide
+                  rules:
+                    - entity: Citizen
+                      exempt_from: aide",
+                "law \"aide\", rule 1: a law cannot exempt from itself",
+            ),
+            (
+                "
+                - law: impôt
+                  rules:
+                    - entity: Citizen
+                      pays: 2
+                      to: State",
+                "two laws are named \"impôt\"",
+            ),
+        ];
+        for (aid, expected) in cases {
+            assert_eq!(error(&format!("{tax}{aid}")), expected);
         }
     }
 

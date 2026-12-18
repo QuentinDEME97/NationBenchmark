@@ -9,6 +9,8 @@ use crate::calendar::{Every, year_of};
 #[derive(Default)]
 pub struct Legislation {
     pub laws: Vec<Law>,
+    /// For each law, the rules of other laws that exempt from it: (law, rule)
+    exemptions: Vec<Vec<(usize, usize)>>,
 }
 
 pub struct Law {
@@ -49,6 +51,14 @@ pub enum Verb {
     /// `merges_into: public`: a company that waited in vain for a buyer merges into
     /// the company the relation leads to, instead of closing. The world asks when.
     MergesInto,
+    /// `becomes: public`: a company that waited in vain for a buyer stays open, owned by
+    /// the State, instead of closing, when no `merges_into` applies. Such a rule speaks
+    /// of `self` only: its `targets` are unused.
+    BecomesPublic,
+    /// `exempt_from: <law>`: the entities the rule is about pay that law less, by
+    /// `share` (1 without it: they are out of it). Such a rule speaks of `self` only: its
+    /// `targets` are unused.
+    ExemptFrom { law: String, share: Option<Expr> },
 }
 
 impl Law {
@@ -142,9 +152,44 @@ impl Legislation {
 
     /// Reads and checks laws written in YAML.
     pub fn parse(text: &str) -> Result<Legislation, String> {
-        Ok(Legislation {
-            laws: super::reading::read_laws(text)?,
-        })
+        let laws = super::reading::read_laws(text)?;
+        let mut exemptions = vec![Vec::new(); laws.len()];
+        for (index, law) in laws.iter().enumerate() {
+            for (rule_index, rule) in law.rules.iter().enumerate() {
+                if let Verb::ExemptFrom { law: name, .. } = &rule.verb {
+                    // The reading checked that the law exists
+                    if let Some(exempted) = laws.iter().position(|other| other.name == *name) {
+                        exemptions[exempted].push((index, rule_index));
+                    }
+                }
+            }
+        }
+        Ok(Legislation { laws, exemptions })
+    }
+
+    /// How much of law `law` the laws in force exempt `me` from: 1 for all of it, 0 for
+    /// none. When several exempt from it, the biggest exemption counts.
+    fn exemption(&self, world: &dyn World, me: EntityRef, law: usize) -> f64 {
+        let year = year_of(world.day());
+        let mut exempted: f64 = 0.0;
+        for &(index, rule_index) in &self.exemptions[law] {
+            if !self.laws[index].in_force(year) {
+                continue;
+            }
+            let rule = &self.laws[index].rules[rule_index];
+            if let Verb::ExemptFrom { share, .. } = &rule.verb {
+                if rule.selects(world, me) && rule.applies(world, me, me) {
+                    let share = match share {
+                        Some(formula) => {
+                            formula.eval(&|variable| Rule::value(world, variable, me, me))
+                        }
+                        None => 1.0,
+                    };
+                    exempted = exempted.max(share.clamp(0.0, 1.0));
+                }
+            }
+        }
+        exempted
     }
 
     /// Makes every `pays` payment due today, law after law, in the order of the file.
@@ -156,10 +201,11 @@ impl Legislation {
             if !law.in_force(year_of(day)) {
                 continue;
             }
+            let kept = |world: &dyn World, payer| 1.0 - self.exemption(world, payer, index);
             for rule in &law.rules {
                 if let Verb::Pays(formula) = &rule.verb {
                     if rule.every.is_due(day) {
-                        moved[index] += pay(world, rule, formula);
+                        moved[index] += pay(world, rule, formula, &kept);
                     }
                 }
             }
@@ -195,7 +241,10 @@ impl Legislation {
     ) -> f64 {
         let year = year_of(world.day());
         let mut minimum = 0.0;
-        for law in self.laws.iter().filter(|law| law.in_force(year)) {
+        for (index, law) in self.laws.iter().enumerate() {
+            if !law.in_force(year) {
+                continue;
+            }
             for rule in &law.rules {
                 if let Verb::PaysAtLeast(formula) = &rule.verb {
                     let concerned = if already_target {
@@ -204,7 +253,9 @@ impl Legislation {
                         rule.selects(world, payer)
                     };
                     if concerned && rule.applies(world, payer, payee) {
-                        minimum = f64::max(minimum, Rule::amount(formula, world, payer, payee));
+                        let kept = 1.0 - self.exemption(world, payer, index);
+                        let floor = Rule::amount(formula, world, payer, payee) * kept;
+                        minimum = f64::max(minimum, floor);
                     }
                 }
             }
@@ -225,7 +276,8 @@ impl Legislation {
                 if let Verb::AddsToPrice(formula) = &rule.verb {
                     let state = EntityRef::State;
                     if rule.concerns(world, seller, state) && rule.applies(world, seller, state) {
-                        taxes[index] += Rule::amount(formula, world, seller, state);
+                        let kept = 1.0 - self.exemption(world, seller, index);
+                        taxes[index] += Rule::amount(formula, world, seller, state) * kept;
                     }
                 }
             }
@@ -237,7 +289,10 @@ impl Legislation {
     /// (`merges_into`); None: it closes. The world asks it at the end of the wait.
     pub fn merges(&self, world: &dyn World, company: EntityRef) -> Option<EntityRef> {
         let year = year_of(world.day());
-        for law in self.laws.iter().filter(|law| law.in_force(year)) {
+        for (index, law) in self.laws.iter().enumerate() {
+            if !law.in_force(year) || self.exemption(world, company, index) >= 1.0 {
+                continue;
+            }
             for rule in &law.rules {
                 if !matches!(rule.verb, Verb::MergesInto) || !rule.selects(world, company) {
                     continue;
@@ -253,6 +308,21 @@ impl Legislation {
         None
     }
 
+    /// Does a law keep this company, which waited in vain for a buyer, open as a public
+    /// company (`becomes: public`)? The world asks it when no `merges_into` applies.
+    pub fn nationalizes(&self, world: &dyn World, company: EntityRef) -> bool {
+        let year = year_of(world.day());
+        self.laws.iter().enumerate().any(|(index, law)| {
+            law.in_force(year)
+                && self.exemption(world, company, index) < 1.0
+                && law.rules.iter().any(|rule| {
+                    matches!(rule.verb, Verb::BecomesPublic)
+                        && rule.selects(world, company)
+                        && rule.applies(world, company, company)
+                })
+        })
+    }
+
     /// May `actor` do `action` to `target`? The world asks it before acting.
     pub fn allows(
         &self,
@@ -262,7 +332,11 @@ impl Legislation {
         target: EntityRef,
     ) -> bool {
         let year = year_of(world.day());
-        for law in self.laws.iter().filter(|law| law.in_force(year)) {
+        for (index, law) in self.laws.iter().enumerate() {
+            // A partial exemption does not lift a ban: only a whole one does
+            if !law.in_force(year) || self.exemption(world, actor, index) >= 1.0 {
+                continue;
+            }
             for rule in &law.rules {
                 if let Verb::Cannot(forbidden) = &rule.verb {
                     if *forbidden == action
@@ -278,23 +352,33 @@ impl Legislation {
     }
 }
 
-/// Every entity of the rule's kind pays each of its targets.
+/// Every entity of the rule's kind pays each of its targets, less what an exemption
+/// spares it (`kept`: the share of the law it still pays).
 /// What is owed is worked out before any money moves. A payer who lacks money
 /// first borrows it, if the world lends to it (the State can); a payer who still
 /// cannot pay everything gives each target the same share of what it owes.
 /// Returns the money moved.
-fn pay(world: &mut dyn World, rule: &Rule, formula: &Expr) -> f64 {
+fn pay(
+    world: &mut dyn World,
+    rule: &Rule,
+    formula: &Expr,
+    kept: &dyn Fn(&dyn World, EntityRef) -> f64,
+) -> f64 {
     let mut moved = 0.0;
     for payer in world.all(rule.entity) {
         if !rule.selects(world, payer) {
             continue; // `makes:` leaves this company out
+        }
+        let kept = kept(world, payer);
+        if kept <= 0.0 {
+            continue; // exempted
         }
 
         // 1. What is owed to each target
         let mut owed = Vec::new();
         for target in world.related(payer, rule.targets) {
             if target != payer && rule.applies(world, payer, target) {
-                let amount = Rule::amount(formula, world, payer, target);
+                let amount = Rule::amount(formula, world, payer, target) * kept;
                 if amount > 0.0 {
                     owed.push((target, amount));
                 }
@@ -711,5 +795,93 @@ mod tests {
         assert!(protection.allows(&world, company, Action::Fire, EntityRef::Citizen(1)));
         assert!(!protection.allows(&world, company, Action::Fire, EntityRef::Citizen(3)));
         assert!(Legislation::none().allows(&world, company, Action::Fire, EntityRef::Citizen(3)));
+    }
+
+    #[test]
+    fn an_exemption_spares_the_entities_it_names_in_full_or_in_part() {
+        let tax = "
+            - law: impôt
+              rules:
+                - entity: Citizen
+                  pays: self.savings * 0.1
+                  to: State
+            - law: aide aux anciens
+              rules:
+                - entity: Citizen
+                  exempt_from: impôt
+                  if: self.age >= 50
+            ";
+        let mut world = TestWorld::new();
+        assert_eq!(laws(tax).apply_payments(&mut world), vec![10.0, 0.0]); // 10 + 0, not 100
+        assert_eq!(world.balance(EntityRef::Citizen(3)), 1000.0);
+
+        // Exempted from half of it, the elder pays 50; of two exemptions, the biggest counts
+        let half = format!("{tax}      share: 0.5\n");
+        let mut world = TestWorld::new();
+        assert_eq!(laws(&half).apply_payments(&mut world), vec![60.0, 0.0]);
+        let both = format!(
+            "{half}            - law: autre aide
+              rules:
+                - entity: Citizen
+                  exempt_from: impôt
+                  share: 0.8
+                  if: self.age >= 50
+            "
+        );
+        let mut world = TestWorld::new();
+        let moved = laws(&both).apply_payments(&mut world);
+        assert!((moved[0] - 30.0).abs() < 1e-9); // 10, and 20 of the elder's 100
+        assert_eq!(&moved[1..], &[0.0, 0.0]);
+    }
+
+    #[test]
+    fn an_exemption_lowers_a_vat_and_a_floor_and_lifts_a_ban_only_in_full() {
+        let aid = |share: &str| {
+            laws(&format!(
+                "
+                - law: TVA
+                  rules:
+                    - entity: Company
+                      adds_to_price: 1
+                      to: State
+                - law: salaire minimum
+                  rules:
+                    - entity: Company
+                      pays_at_least: 2
+                      to: employees
+                - law: contrat
+                  rules:
+                    - entity: Company
+                      cannot: fire
+                      who: employees
+                - law: aide
+                  rules:
+                    - entity: Company
+                      exempt_from: TVA
+                      share: {share}
+                    - entity: Company
+                      exempt_from: salaire minimum
+                      share: {share}
+                    - entity: Company
+                      exempt_from: contrat
+                      share: {share}
+                "
+            ))
+        };
+        let world = TestWorld::new();
+        let (company, worker) = (EntityRef::Company(0), EntityRef::Citizen(1));
+
+        let quarter = aid("0.25");
+        assert_eq!(
+            quarter.sales_taxes(&world, company),
+            vec![0.75, 0.0, 0.0, 0.0]
+        );
+        assert_eq!(quarter.minimum_payment(&world, company, worker), 1.5);
+        assert!(!quarter.allows(&world, company, Action::Fire, worker));
+
+        let whole = aid("1");
+        assert_eq!(whole.sales_taxes(&world, company), vec![0.0; 4]);
+        assert_eq!(whole.minimum_payment(&world, company, worker), 0.0);
+        assert!(whole.allows(&world, company, Action::Fire, worker));
     }
 }

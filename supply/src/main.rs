@@ -31,8 +31,8 @@ const YEARS: Day = 100;
 const START_CITIZENS: usize = 60;
 /// Yearly interest rate of the central bank, for the bank and the State (0.02 = 2 %)
 const CENTRAL_BANK_RATE: f64 = 0.02;
-/// Yearly interest rate of the bank, for the other companies. It is higher than the
-/// central bank's: the bank lives on the difference.
+/// Yearly interest rate of the bank, for the other companies, the first year. Then the
+/// bank's rates follow what lending costs it (see world/finance.rs).
 const BANK_RATE: f64 = 0.05;
 
 fn main() {
@@ -65,7 +65,7 @@ fn main() {
     }
 
     println!(
-        "Interest rates: central bank {:.1} %, bank {:.1} % a year",
+        "Interest rates: central bank {:.1} %, bank {:.1} % a year at first",
         CENTRAL_BANK_RATE * 100.0,
         BANK_RATE * 100.0
     );
@@ -76,6 +76,7 @@ fn main() {
     nation.rates = Rates {
         central_bank: CENTRAL_BANK_RATE,
         bank: BANK_RATE,
+        founding: BANK_RATE,
     };
     let money_at_start = nation.total_money();
     let genes_at_start = Trait::ALL.map(|t| nation.trait_average(t));
@@ -126,11 +127,12 @@ fn main() {
         }
         if company.is_bank() {
             println!(
-                "  {:<10} {} workers, wage {:.2}, lends at {:.1} % a year, owes the central bank {:.0}, money {:.0}",
+                "  {:<10} {} workers, wage {:.2}, lends at {:.1} % a year ({:.1} % to found), owes the central bank {:.0}, money {:.0}",
                 company.factory.name,
                 nation.workers_of(c),
                 company.wage,
                 nation.rates.bank * 100.0,
+                nation.rates.founding * 100.0,
                 company.debt,
                 company.bank_account.balance
             );
@@ -156,8 +158,8 @@ fn main() {
         );
     }
     println!(
-        "Founded by citizens: {} companies, {} closed for good. Owners who left theirs: {}; companies taken over: {}, merged into a public company: {}",
-        run.founded, run.closed, run.abandoned, run.taken_over, run.merged
+        "Founded by citizens: {} companies, {} closed for good. Owners who left theirs: {}; companies taken over: {}, merged into a public company: {}, nationalized: {}",
+        run.founded, run.closed, run.abandoned, run.taken_over, run.merged, run.nationalized
     );
 
     let population = nation.citizens.len();

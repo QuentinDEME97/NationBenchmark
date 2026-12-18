@@ -454,6 +454,15 @@ pub struct Company {
     pub land: u32,
     /// What it makes besides its main output and sells apart, if it does: the mill's bran
     pub byproduct_market: Byproduct,
+    /// The day it was founded: day 0 for the companies of the start. A company taken over
+    /// keeps it.
+    pub founded: Day,
+    /// What it earned since the first of January: what its sales brought in, by-product
+    /// included, less what the goods it sold or threw away cost to make (wages, inputs,
+    /// interest). Its stock and its work in progress keep their cost until then.
+    pub profit: f64,
+    /// What it owed its workers today, its owner included, paid or not
+    pub wage_bill: f64,
 }
 
 impl Company {
@@ -487,6 +496,9 @@ impl Company {
             closed: false,
             land: 0,
             byproduct_market: Byproduct::default(),
+            founded: 0,
+            profit: 0.0,
+            wage_bill: 0.0,
         }
     }
 
@@ -544,6 +556,12 @@ impl Company {
         self.loans.iter().map(|loan| loan.instalment(day)).sum()
     }
 
+    /// A day of interest on all its loans, each at its own rate.
+    pub fn interest_per_day(&self) -> f64 {
+        let yearly: f64 = self.loans.iter().map(|loan| loan.left * loan.rate).sum();
+        yearly / DAYS_PER_YEAR as f64
+    }
+
     /// Batches to start today. A farm sows all its land in its season, whatever its
     /// stock: one batch is one hectare.
     pub fn batches_wanted(&self, today: Day) -> u32 {
@@ -574,6 +592,19 @@ impl Company {
         let batches = self.batches_in_progress.len() as f64 + to_start;
         let workers = (batches * recipe.workers_per_batch()).ceil() as usize;
         workers.max(1)
+    }
+
+    /// What its batches in progress will give each day, on average: their goods, net of
+    /// the seed, shared over the days a batch takes, or over a year for a farm, whose
+    /// harvest lasts until the next one.
+    pub fn coming_per_day(&self) -> f64 {
+        let recipe = self.recipe();
+        let days = if recipe.season.is_some() {
+            DAYS_PER_YEAR
+        } else {
+            recipe.days.max(1)
+        };
+        self.batches_in_progress.len() as f64 * recipe.net_output() / days as f64
     }
 
     /// What can be sold: the stock, minus the seed kept to sow all the land.
@@ -616,12 +647,16 @@ impl Company {
         (self.price * recipe.net_output() - inputs_cost) / recipe.labor
     }
 
-    /// Resets the day's counters in the morning.
-    pub fn start_day(&mut self) {
+    /// Resets the day's counters in the morning, and on the first of January the profit
+    /// of the year.
+    pub fn start_day(&mut self, today: Day) {
         self.last_demand = 0.0;
         self.last_sold = 0.0;
         self.last_refused = 0;
         self.byproduct_market.sold_today = 0.0;
+        if today.rem_euclid(DAYS_PER_YEAR) == 0 {
+            self.profit = 0.0;
+        }
     }
 
     /// Starts as many of the wanted batches as the workers and the inputs allow.
@@ -734,7 +769,8 @@ impl Company {
         self.last_demand += wanted;
         let sold = wanted.min(self.for_sale());
         let output = self.output();
-        self.take_stock_cost(sold);
+        let cost = self.take_stock_cost(sold);
+        self.profit += sold * self.price - cost;
         self.inventory.add(output, -sold);
         buyer.balance -= sold * price_paid;
         self.bank_account.balance += sold * self.price;
@@ -757,6 +793,7 @@ impl Company {
         self.inventory.add(item, -sold);
         buyer.balance -= sold * price;
         self.bank_account.balance += sold * price;
+        self.profit += sold * price;
         self.byproduct_market.sold_today += sold;
         self.byproduct_market.sold_since_check += sold;
         sold
