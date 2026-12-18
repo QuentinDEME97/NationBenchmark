@@ -559,6 +559,8 @@ mod tests {
         assert!(none.is_empty());
         let without_dividend = read_laws(include_str!("../../laws/sans_dividende.yaml")).unwrap();
         assert_eq!(without_dividend.len(), default.len() - 1);
+        let humane = read_laws(include_str!("../../laws/humaine.yaml")).unwrap();
+        assert!(!humane.is_empty());
     }
 
     #[test]
