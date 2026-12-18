@@ -46,6 +46,7 @@ impl EntityKind {
                 "money",
                 "spare_money",
                 "price",
+                "cost",
                 "wage",
                 "debt",
                 "workers",

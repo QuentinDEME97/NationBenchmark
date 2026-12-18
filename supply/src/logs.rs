@@ -18,8 +18,9 @@
 //!
 //! The columns use the names of the laws: `nation.<name>`, `price.<item>`,
 //! `State.<name>`, and `<company name>.<name>` (what `self.<name>` gives in a rule about
-//! that company). Twelve names count what happened since the previous line: `births`,
-//! `deaths`, `starved`, `cold`, `couples`, `evenings` (evenings out: beer, charcuterie),
+//! that company). Thirteen names count what happened since the previous line: `births`,
+//! `deaths`, `starved`, `cold`, `couples`, `dowries` (what a parent gave a child who set
+//! up home), `evenings` (evenings out: beer, charcuterie),
 //! `founded` and `closed` (companies founded by citizens, and closed for good),
 //! `abandoned` (owners who left a company that could not pay them), `taken_over` and
 //! `merged` (companies without owner taken over by an entrepreneur, or merged into a
@@ -48,12 +49,13 @@ use crate::law::{EntityKind, EntityRef, ITEMS, NATION_FIELDS, World, entity_valu
 use crate::world::{Nation, Report, STATISTICS, Trait};
 
 /// Names that count what happened since the previous line.
-const COUNTS: [&str; 12] = [
+const COUNTS: [&str; 13] = [
     "births",
     "deaths",
     "starved",
     "cold",
     "couples",
+    "dowries",
     "evenings",
     "founded",
     "closed",
@@ -277,6 +279,7 @@ impl Column {
                 "starved" => period.starved,
                 "cold" => period.cold,
                 "couples" => period.couples,
+                "dowries" => period.dowries,
                 "evenings" => period.evenings,
                 "founded" => period.founded,
                 "closed" => period.closed,
@@ -497,7 +500,7 @@ columns:
         );
         assert_eq!(
             error("columns: [farm.colour]"),
-            "`farm.colour`: unknown name `colour` (known: money, spare_money, price, wage, \
+            "`farm.colour`: unknown name `colour` (known: money, spare_money, price, cost, wage, \
              debt, workers, private, ownerless, age, profit, wages, credit, rivals, employees, \
              owner, public)"
         );
@@ -508,7 +511,7 @@ columns:
         assert_eq!(
             error("columns: [genes.courage]"),
             "`genes.courage`: unknown name `courage` (known: spending, work, family, solidarity, \
-             mood, daring)"
+             mood, daring, foresight)"
         );
         assert_eq!(
             error("columns: [genes.work.middle]"),
@@ -523,7 +526,7 @@ columns:
         assert_eq!(
             error("columns: [happiness.courage.low]"),
             "`happiness.courage.low`: unknown name `courage` (known: spending, work, family, \
-             solidarity, mood, daring)"
+             solidarity, mood, daring, foresight)"
         );
         assert!(error("columns: [population]").starts_with("unknown column `population`"));
         assert_eq!(error("columns: []"), "a log needs at least one column");

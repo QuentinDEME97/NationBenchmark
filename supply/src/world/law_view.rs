@@ -166,6 +166,8 @@ impl World for Nation {
                     "money" => company.bank_account.balance,
                     "spare_money" => company.spare_money(),
                     "price" => company.price,
+                    // What a unit costs to make at today's prices: inputs and wages
+                    "cost" => company.unit_cost,
                     "wage" => company.wage,
                     "debt" => company.debt,
                     "workers" => self.workers_of(index) as f64,

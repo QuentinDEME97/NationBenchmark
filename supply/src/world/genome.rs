@@ -1,17 +1,18 @@
 //! The genome: each citizen gets it at conception and keeps it for life.
 //!
-//! Six character traits, each made of five genes. A gene has two alleles, one from the
+//! Seven character traits, each made of five genes. A gene has two alleles, one from the
 //! mother and one from the father, and each allele pulls its trait up or down.
-//! No trait changes any behaviour yet: the genome is only passed on and logged.
+//! Spending, Work, Foresight and Daring shape behaviour (see people.rs and enterprise.rs),
+//! Family and Mood only happiness, and Solidarity nothing yet.
 //! The laws never see it, only the logs do (design note: `adn-personnalite-bonheur.md`).
 
-use rand::{Rng, SeedableRng, rngs::StdRng};
+use rand::{Rng, SeedableRng, rngs::StdRng, seq::SliceRandom};
 
 /// Genes per trait. With five, a child gets 10 alleles per trait: children spread
 /// around their parents' average, and a mutation moves a trait by one step only.
 pub const GENES_PER_TRAIT: usize = 5;
 
-/// Chance that an allele flips when it is passed on. With 60 alleles, about 6 % of
+/// Chance that an allele flips when it is passed on. With 70 alleles, about 7 % of
 /// children carry a mutation.
 pub const MUTATION_CHANCE: f64 = 0.001;
 
@@ -39,18 +40,22 @@ pub enum Trait {
     Mood,
     /// Audace: from cautious (« prudent ») to daring (« entrepreneur »)
     Daring,
+    /// Prévoyance: from improvident (« imprévoyant ») to provident (« prévoyant »): the
+    /// savings kept before treating oneself, for hard times and for the children
+    Foresight,
 }
 
 const TRAITS: usize = Trait::ALL.len();
 
 impl Trait {
-    pub const ALL: [Trait; 6] = [
+    pub const ALL: [Trait; 7] = [
         Trait::Spending,
         Trait::Work,
         Trait::Family,
         Trait::Solidarity,
         Trait::Mood,
         Trait::Daring,
+        Trait::Foresight,
     ];
 
     /// The name used in log files: `genes.work`.
@@ -62,6 +67,7 @@ impl Trait {
             Trait::Solidarity => "solidarity",
             Trait::Mood => "mood",
             Trait::Daring => "daring",
+            Trait::Foresight => "foresight",
         }
     }
 
@@ -189,6 +195,12 @@ impl GeneRng {
     fn pick(&mut self, gene: &Gene) -> bool {
         if self.coin() { gene[0] } else { gene[1] }
     }
+
+    /// Puts things in a random order. A newborn's tastes are drawn here, with the genes,
+    /// though they are not inherited (see `Citizen::tastes`).
+    pub fn shuffle<T>(&mut self, things: &mut [T]) {
+        things.shuffle(&mut self.0);
+    }
 }
 
 impl Default for GeneRng {
@@ -289,8 +301,8 @@ mod tests {
             up_from_mother += child.genes.iter().flatten().filter(|gene| gene[0]).count();
         }
 
-        // 1000 children with 30 genes each
-        let share = up_from_mother as f64 / 30_000.0;
+        // 1000 children with 35 genes each
+        let share = up_from_mother as f64 / 35_000.0;
         assert!((share - 0.5).abs() < 0.02, "{share}");
     }
 
@@ -302,15 +314,15 @@ mod tests {
             flipped += Genome::default().mutate(MUTATION_CHANCE, &mut rng);
         }
 
-        // 600 000 alleles: about 600 mutations
-        assert!((500..=700).contains(&flipped), "{flipped}");
+        // 700 000 alleles: about 700 mutations
+        assert!((600..=800).contains(&flipped), "{flipped}");
     }
 
     #[test]
     fn a_mutation_flips_an_allele() {
         let mut genome = Genome::uniform(true);
 
-        assert_eq!(genome.mutate(1.0, &mut GeneRng::new(1)), 60);
+        assert_eq!(genome.mutate(1.0, &mut GeneRng::new(1)), 70);
         assert_eq!(genome, Genome::uniform(false));
     }
 

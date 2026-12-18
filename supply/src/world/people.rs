@@ -1,10 +1,10 @@
 //! Citizens: birth, food, couples and death. Everything here is biology or
 //! personal behaviour, not law.
 
-use rand::{Rng, rngs::StdRng};
+use rand::{Rng, rngs::StdRng, seq::SliceRandom};
 
 use super::economy::{BEER, BankAccount, CHARCUTERIE};
-use super::genome::{Genome, Trait};
+use super::genome::{GeneRng, Genome, Trait};
 use crate::calendar::{DAYS_PER_YEAR, Day};
 
 // Demography settings
@@ -45,15 +45,26 @@ pub const ACCEPTED_WAGE_PER_WORK: f64 = 0.5; // a hard worker (+1) settles for w
 pub const NEED_SAVINGS_BREADS: f64 = 10.0; // under these savings a citizen is in need
 pub const INCOME_DAYS: f64 = 30.0; // what comes in besides wages is averaged over about a month
 
-// Savings a citizen keeps safe: never spent at the inn, nor put into a company. Each
-// partner needs them to set up a home with the other.
+// Savings a citizen keeps safe: never put into a company. Each partner needs them to set
+// up a home with the other.
 pub const SAVINGS_CUSHION_BREADS: f64 = 30.0;
 
-// Outings: how much an adult spends on beer at the inn. The daily budget is a share of
-// the savings above the cushion: 2.5 % × (Spending + 0.4), so nothing for the stingy
+// The reserve: the savings a citizen keeps before treating themselves (see
+// `Citizen::reserve`). The cushion, and for each child not yet settled half of the cushion
+// it will need to set up home: each parent puts aside half of its dowry. Foresight
+// multiplies it by 3 to the power of the trait: a third for the improvident (-1), three
+// times as much for the provident (+1).
+pub const DOWRY_PER_CHILD_BREADS: f64 = 15.0;
+pub const RESERVE_PER_FORESIGHT: f64 = 3.0;
+
+// Outings: how much an adult spends on their pleasures. The daily budget is a share of
+// the savings above the reserve: 2.5 % × (Spending + 0.4), so nothing for the stingy
 // (-0.4 or less), 1 % at 0, 2 % at +0.4 and 3.5 % at +1.
 pub const OUTING_SHARE_PER_SPENDING: f64 = 0.025;
 pub const OUTING_SPENDING_OFFSET: f64 = 0.4;
+// Tastes: each citizen ranks the pleasures at birth and follows the ranking, except on a
+// whim, one evening in ten, when any order goes
+pub const WHIM_CHANCE: f64 = 0.1;
 // What a citizen drinks at the inn in an evening, in litres: at least a demi of 25 cl
 // (a budget that does not pay it stays home), at most four
 pub const MIN_BEER_PER_EVENING: f64 = 0.25;
@@ -203,6 +214,9 @@ pub struct Citizen {
     pub other_income: f64,
     /// True once the citizen has formed a couple: a later one is not a first union
     pub partnered_before: bool,
+    /// The pleasures (indices in `PLEASURES`), the favourite first: drawn at birth, not
+    /// inherited
+    pub tastes: [usize; PLEASURES.len()],
 }
 
 impl Citizen {
@@ -232,6 +246,7 @@ impl Citizen {
             income: 0.0,
             other_income: 0.0,
             partnered_before: false,
+            tastes: std::array::from_fn(|p| p),
         }
     }
 
@@ -285,14 +300,46 @@ impl Citizen {
             && self.looks_for_work(bread_price)
     }
 
-    /// What the citizen spends on beer at the inn today: a share of the savings above a
-    /// cushion of 30 breads. The share grows with Spending: nothing for the stingy (-0.4
-    /// or less), 1 % a day at 0, 3.5 % at +1.
-    pub fn outing_budget(&self, bread_price: f64) -> f64 {
+    /// The savings the citizen wants to keep before treating themselves: their cushion,
+    /// and for each of their `children` not yet settled half of its dowry. A third of it
+    /// for the improvident (-1 on Foresight), three times as much for the provident (+1).
+    pub fn reserve(&self, bread_price: f64, children: usize) -> f64 {
+        let foresight = self.genome.trait_value(Trait::Foresight);
+        let breads = SAVINGS_CUSHION_BREADS + DOWRY_PER_CHILD_BREADS * children as f64;
+        RESERVE_PER_FORESIGHT.powf(foresight) * breads * bread_price
+    }
+
+    /// What the citizen spends on their pleasures tonight: a share of the savings above
+    /// their reserve. The share grows with Spending: nothing for the stingy (-0.4 or
+    /// less), 1 % a day at 0, 3.5 % at +1. A big spender does not count: they dip into
+    /// their reserve, the more so the higher they are on Spending (all of it at +1).
+    pub fn outing_budget(&self, bread_price: f64, children: usize) -> f64 {
         let spending = self.genome.trait_value(Trait::Spending);
         let share = (OUTING_SHARE_PER_SPENDING * (spending + OUTING_SPENDING_OFFSET)).max(0.0);
-        let spare = self.bank_account.balance - SAVINGS_CUSHION_BREADS * bread_price;
-        share * spare.max(0.0)
+        let kept = self.reserve(bread_price, children) * (1.0 - spending.max(0.0));
+        share * (self.bank_account.balance - kept).max(0.0)
+    }
+
+    /// What the citizen gives a child who sets up home: the child's share of what they
+    /// put aside for their `children` not yet settled, this one included. That is the
+    /// savings above their own reserve, up to the half dowries in it.
+    pub fn dowry(&self, bread_price: f64, children: usize) -> f64 {
+        if children == 0 {
+            return 0.0;
+        }
+        let own = self.reserve(bread_price, 0);
+        let put_aside = self.reserve(bread_price, children) - own;
+        (self.bank_account.balance - own).clamp(0.0, put_aside) / children as f64
+    }
+
+    /// The pleasures in the order the citizen wants them tonight: their tastes, except on
+    /// a whim (`WHIM_CHANCE`), when any order goes.
+    pub fn evening_wishes(&self, rng: &mut StdRng) -> [usize; PLEASURES.len()] {
+        let mut wishes = self.tastes;
+        if rng.random_bool(WHIM_CHANCE) {
+            wishes.shuffle(rng);
+        }
+        wishes
     }
 
     /// The level happiness returns to when nothing happens: the Mood trait, from -1 to +1.
@@ -503,19 +550,35 @@ pub fn are_related(a: &Citizen, b: &Citizen) -> bool {
     same_mother || same_father || parent_and_child
 }
 
+/// A newborn's tastes: the pleasures in a random order, the favourite first.
+pub fn draw_tastes(rng: &mut GeneRng) -> [usize; PLEASURES.len()] {
+    let mut tastes = std::array::from_fn(|p| p);
+    rng.shuffle(&mut tastes);
+    tastes
+}
+
 /// Can these two singles form a couple? Their ages are close, they are not related, and
-/// each has their savings cushion (30 breads) to set up a home.
-pub fn can_form_couple(woman: &Citizen, man: &Citizen, today: Day, bread_price: f64) -> bool {
+/// each has their savings cushion (30 breads) to set up a home, counting the dowries
+/// their parents would give them (`dowries`: the woman's, then the man's).
+pub fn can_form_couple(
+    woman: &Citizen,
+    man: &Citizen,
+    today: Day,
+    bread_price: f64,
+    dowries: [f64; 2],
+) -> bool {
     let age_gap = woman.age(today).abs_diff(man.age(today));
     let cushion = SAVINGS_CUSHION_BREADS * bread_price;
     age_gap <= MAX_AGE_GAP
         && !are_related(woman, man)
-        && woman.bank_account.balance >= cushion
-        && man.bank_account.balance >= cushion
+        && woman.bank_account.balance + dowries[0] >= cushion
+        && man.bank_account.balance + dowries[1] >= cushion
 }
 
 #[cfg(test)]
 mod tests {
+    use rand::SeedableRng;
+
     use super::*;
 
     #[test]
@@ -671,19 +734,21 @@ mod tests {
     }
 
     #[test]
-    fn a_couple_needs_a_small_age_gap_and_each_their_savings_cushion() {
+    fn a_couple_needs_a_small_age_gap_and_each_their_savings_cushion_dowry_included() {
         let mut woman = Citizen::new(1, -20 * DAYS_PER_YEAR, Gender::Female); // 100 in savings
         let mut man = Citizen::new(2, -25 * DAYS_PER_YEAR, Gender::Male);
         let old_man = Citizen::new(3, -40 * DAYS_PER_YEAR, Gender::Male);
-        assert!(can_form_couple(&woman, &man, 0, 1.0));
-        assert!(!can_form_couple(&woman, &old_man, 0, 1.0));
+        let no_dowry = [0.0, 0.0];
+        assert!(can_form_couple(&woman, &man, 0, 1.0, no_dowry));
+        assert!(!can_form_couple(&woman, &old_man, 0, 1.0, no_dowry));
 
         man.bank_account.balance = 30.0; // just his cushion, at a bread of 1.0
-        assert!(can_form_couple(&woman, &man, 0, 1.0));
-        assert!(!can_form_couple(&woman, &man, 0, 1.1)); // bread dearer: no longer enough
+        assert!(can_form_couple(&woman, &man, 0, 1.0, no_dowry));
+        assert!(!can_form_couple(&woman, &man, 0, 1.1, no_dowry)); // bread dearer: not enough
 
         woman.bank_account.balance = 29.0; // she lacks a bread
-        assert!(!can_form_couple(&woman, &man, 0, 1.0));
+        assert!(!can_form_couple(&woman, &man, 0, 1.0, no_dowry));
+        assert!(can_form_couple(&woman, &man, 0, 1.0, [1.0, 0.0])); // her parents give it
     }
 
     #[test]
@@ -865,17 +930,69 @@ mod tests {
     }
 
     #[test]
-    fn the_outing_budget_is_a_share_of_the_savings_above_a_cushion() {
+    fn the_outing_budget_is_a_share_of_the_savings_above_the_reserve() {
         let mut citizen = Citizen::new(1, 0, Gender::Female); // 100 in savings
-        // At 0 on Spending, 1 % a day of the 70 above the cushion of 30 breads
-        assert!((citizen.outing_budget(1.0) - 0.7).abs() < 1e-9);
-        assert_eq!(citizen.outing_budget(4.0), 0.0); // 30 breads cost 120: nothing to spare
+        // At 0 on Spending and Foresight, 1 % a day of the 70 above a reserve of 30 breads
+        assert!((citizen.outing_budget(1.0, 0) - 0.7).abs() < 1e-9);
+        assert_eq!(citizen.outing_budget(4.0, 0), 0.0); // 30 breads cost 120: nothing to spare
+        // Two children to settle: 15 more breads put aside for each
+        assert!((citizen.outing_budget(1.0, 2) - 0.4).abs() < 1e-9);
 
+        // At +1, 3.5 % a day, and the big spender does not keep their reserve
         citizen.genome = Genome::default().with_trait(Trait::Spending, true);
-        assert!((citizen.outing_budget(1.0) - 2.45).abs() < 1e-9); // 3.5 % at +1
+        assert!((citizen.outing_budget(1.0, 2) - 3.5).abs() < 1e-9);
 
         citizen.genome = Genome::default().with_trait(Trait::Spending, false);
-        assert_eq!(citizen.outing_budget(1.0), 0.0); // nothing for the stingy
+        assert_eq!(citizen.outing_budget(1.0, 0), 0.0); // nothing for the stingy
+    }
+
+    #[test]
+    fn a_provident_citizen_keeps_three_times_the_reserve_and_an_improvident_one_a_third() {
+        let mut citizen = Citizen::new(1, 0, Gender::Female);
+        assert!((citizen.reserve(1.0, 0) - 30.0).abs() < 1e-9);
+        assert!((citizen.reserve(2.0, 2) - 120.0).abs() < 1e-9); // 60 breads at 2.0
+
+        citizen.genome = Genome::default().with_trait(Trait::Foresight, true);
+        assert!((citizen.reserve(1.0, 0) - 90.0).abs() < 1e-9);
+        assert!((citizen.reserve(1.0, 2) - 180.0).abs() < 1e-9);
+
+        citizen.genome = Genome::default().with_trait(Trait::Foresight, false);
+        assert!((citizen.reserve(1.0, 0) - 10.0).abs() < 1e-9);
+        assert!((citizen.reserve(1.0, 2) - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_parent_gives_a_child_who_sets_up_home_its_share_of_what_was_put_aside() {
+        let mut parent = Citizen::new(1, -45 * DAYS_PER_YEAR, Gender::Female);
+        // 100 in savings, a reserve of 30 for herself and 15 for each of two children
+        assert!((parent.dowry(1.0, 2) - 15.0).abs() < 1e-9);
+        assert_eq!(parent.dowry(1.0, 0), 0.0);
+
+        parent.bank_account.balance = 40.0; // only 10 put aside, for the two
+        assert!((parent.dowry(1.0, 2) - 5.0).abs() < 1e-9);
+        parent.bank_account.balance = 20.0; // not even her own reserve
+        assert_eq!(parent.dowry(1.0, 2), 0.0);
+    }
+
+    #[test]
+    fn a_citizen_follows_their_tastes_except_one_evening_in_ten() {
+        let mut citizen = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
+        citizen.tastes = [1, 0]; // charcuterie first, then beer
+        let mut rng = StdRng::seed_from_u64(1);
+        let evenings = 10_000;
+        let charcuterie_first = (0..evenings)
+            .filter(|_| citizen.evening_wishes(&mut rng)[0] == 1)
+            .count();
+        // Nine evenings in ten, and half of the whims
+        let share = charcuterie_first as f64 / evenings as f64;
+        assert!((share - 0.95).abs() < 0.01, "{share}");
+    }
+
+    #[test]
+    fn newborns_rank_the_pleasures_in_every_order() {
+        let mut rng = GeneRng::new(1);
+        let beer_first = (0..1_000).filter(|_| draw_tastes(&mut rng)[0] == 0).count();
+        assert!((400..600).contains(&beer_first), "{beer_first}");
     }
 
     #[test]

@@ -14,7 +14,7 @@ use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
     BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, GRIEF_PARENT, GRIEF_PARTNER_OR_CHILD,
     Gender, Hunger, PLEASURES, PREGNANCY_DAYS, Pregnancy, WOOD_PER_HOUSEHOLD, can_form_couple,
-    daily_conception_chance,
+    daily_conception_chance, draw_tastes,
 };
 use crate::calendar::{DAYS_PER_YEAR, Day, WINTER_LENGTH, is_winter};
 use crate::law::{Action, EntityRef, Legislation};
@@ -76,6 +76,8 @@ pub struct Report {
     /// Deaths of citizens who were cold that day
     pub cold: u32,
     pub couples: u32,
+    /// Dowries: what a parent gave a child who set up home
+    pub dowries: u32,
     /// Evenings out: one for each citizen who treated themselves to a pleasure (beer at
     /// the inn, charcuterie)
     pub evenings: u32,
@@ -101,6 +103,7 @@ impl Report {
         self.starved += other.starved;
         self.cold += other.cold;
         self.couples += other.couples;
+        self.dowries += other.dowries;
         self.evenings += other.evenings;
         self.founded += other.founded;
         self.closed += other.closed;
@@ -144,6 +147,7 @@ impl Nation {
         let birth_day = self.day - age as Day * DAYS_PER_YEAR;
         let mut citizen = Citizen::new(id, birth_day, gender);
         citizen.genome = Genome::random(&mut self.gene_rng);
+        citizen.tastes = draw_tastes(&mut self.gene_rng);
         citizen.happiness = citizen.base_happiness();
         self.citizens.push(citizen);
     }
@@ -156,6 +160,7 @@ impl Nation {
         child.mother_id = Some(mother_id);
         child.father_id = Some(father_id);
         child.genome = genome;
+        child.tastes = draw_tastes(&mut self.gene_rng);
         child.happiness = child.base_happiness();
         self.citizens.push(child);
     }
@@ -373,12 +378,15 @@ impl Nation {
         // The laws: taxes, benefits, dividends... whatever the law file says
         let moved = legislation.apply_payments(self);
         report.add_law_payments(&moved);
+        self.cap_prices(legislation);
         self.state_interest();
 
         // Life and death
         report.births += self.give_births(rng);
         self.conceive(rng);
-        report.couples += self.form_couples(rng);
+        let (couples, dowries) = self.form_couples(rng);
+        report.couples += couples;
+        report.dowries += dowries;
         let (deaths, starved, cold) = self.deaths(rng);
         report.deaths += deaths;
         report.starved += starved;
@@ -855,16 +863,16 @@ impl Nation {
         }
         let mut collected = vec![0.0; legislation.laws.len()];
         let mut evenings = 0;
+        let to_settle = self.children_to_settle();
 
         for index in random_order(self.citizens.len(), rng) {
             let citizen = &self.citizens[index];
-            let budget = citizen.outing_budget(bread_price);
+            let children = to_settle.get(&citizen.id).copied().unwrap_or(0);
+            let budget = citizen.outing_budget(bread_price, children);
             if !citizen.is_adult(today) || budget <= 0.0 {
                 continue;
             }
-            let mut wishes: Vec<usize> = (0..PLEASURES.len()).collect();
-            wishes.shuffle(rng);
-            for p in wishes {
+            for p in citizen.evening_wishes(rng) {
                 let pleasure = &PLEASURES[p];
                 let Some(shop) = self.shop_for(&sellers[p], rng) else {
                     // Nobody makes it: an entrepreneur may see who wanted it
@@ -1063,8 +1071,9 @@ impl Nation {
     }
 
     /// Single adults meet at random and may form a couple, if each has their savings cushion
-    /// to set up a home (see `can_form_couple`). Returns the number of new couples.
-    fn form_couples(&mut self, rng: &mut StdRng) -> u32 {
+    /// to set up a home, with the dowries their parents give them (see `can_form_couple`).
+    /// Returns the number of new couples and of dowries given.
+    fn form_couples(&mut self, rng: &mut StdRng) -> (u32, u32) {
         let today = self.day;
         let bread_price = self.bread_price();
         let mut women = Vec::new();
@@ -1082,10 +1091,24 @@ impl Nation {
         men.shuffle(rng);
 
         // Each single woman meets one random single man today
-        let mut count = 0;
+        let mut to_settle = self.children_to_settle();
+        let (mut count, mut dowries) = (0, 0);
         for (&w, &m) in women.iter().zip(men.iter()) {
-            let meets = rng.random_bool(COUPLE_CHANCE_PER_DAY);
-            if meets && can_form_couple(&self.citizens[w], &self.citizens[m], today, bread_price) {
+            if !rng.random_bool(COUPLE_CHANCE_PER_DAY) {
+                continue;
+            }
+            let gifts = [
+                self.dowries_for(w, &to_settle, bread_price),
+                self.dowries_for(m, &to_settle, bread_price),
+            ];
+            let given = gifts
+                .each_ref()
+                .map(|gifts| gifts.iter().map(|(_, d)| d).sum());
+            let (woman, man) = (&self.citizens[w], &self.citizens[m]);
+            if can_form_couple(woman, man, today, bread_price, given) {
+                for (child, gifts) in [w, m].into_iter().zip(gifts) {
+                    dowries += self.give_dowries(child, &gifts, &mut to_settle);
+                }
                 let woman_id = self.citizens[w].id;
                 let man_id = self.citizens[m].id;
                 if !self.citizens[w].partnered_before {
@@ -1099,7 +1122,77 @@ impl Nation {
                 count += 1;
             }
         }
-        count
+        (count, dowries)
+    }
+
+    /// A law may cap what a company asks for its goods (`sells_at_most`): tomorrow's
+    /// price stays under the ceiling, even below what the goods cost.
+    fn cap_prices(&mut self, legislation: &Legislation) {
+        for c in 0..self.companies.len() {
+            if self.companies[c].closed || self.companies[c].is_bank() {
+                continue;
+            }
+            if let Some(ceiling) = legislation.price_ceiling(self, EntityRef::Company(c)) {
+                let company = &mut self.companies[c];
+                company.price = company.price.min(ceiling);
+            }
+        }
+    }
+
+    /// The children each citizen still has to settle, by parent id: their living
+    /// children who never formed a couple. A parent puts aside part of their dowry (see
+    /// `Citizen::reserve`).
+    pub(super) fn children_to_settle(&self) -> HashMap<u32, usize> {
+        let mut children = HashMap::new();
+        for citizen in self.citizens.iter().filter(|c| !c.partnered_before) {
+            for parent in [citizen.mother_id, citizen.father_id].into_iter().flatten() {
+                *children.entry(parent).or_insert(0) += 1;
+            }
+        }
+        children
+    }
+
+    /// The dowries the living parents of a child would give if the child set up home
+    /// today: each parent's index and the amount (see `Citizen::dowry`).
+    fn dowries_for(
+        &self,
+        child: usize,
+        to_settle: &HashMap<u32, usize>,
+        bread_price: f64,
+    ) -> Vec<(usize, f64)> {
+        let child = &self.citizens[child];
+        [child.mother_id, child.father_id]
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.citizens.iter().position(|c| c.id == id))
+            .map(|parent| {
+                let parent_id = self.citizens[parent].id;
+                let children = to_settle.get(&parent_id).copied().unwrap_or(0);
+                (parent, self.citizens[parent].dowry(bread_price, children))
+            })
+            .collect()
+    }
+
+    /// The parents give the child who sets up home their dowries, and have one child
+    /// fewer to settle. Returns the number of dowries given.
+    fn give_dowries(
+        &mut self,
+        child: usize,
+        gifts: &[(usize, f64)],
+        to_settle: &mut HashMap<u32, usize>,
+    ) -> u32 {
+        let mut given = 0;
+        for &(parent, dowry) in gifts {
+            if let Some(children) = to_settle.get_mut(&self.citizens[parent].id) {
+                *children = children.saturating_sub(1);
+            }
+            if dowry > 0.0 {
+                self.citizens[parent].bank_account.balance -= dowry;
+                self.citizens[child].bank_account.balance += dowry;
+                given += 1;
+            }
+        }
+        given
     }
 
     /// Deaths from age, illness, hunger and cold. A body weakened by hunger dies more
@@ -1497,6 +1590,28 @@ mod tests {
     }
 
     #[test]
+    fn a_law_caps_the_price_of_bread_at_what_it_costs_to_make_and_a_fifth() {
+        let bread_tax = laws(
+            "
+            - law: taxe du pain
+              rules:
+                - entity: Company
+                  makes: bread
+                  sells_at_most: self.cost * 1.2
+            ",
+        );
+        let mut nation = nation_with_couple(); // the bakery asks 1.0
+        nation.companies[0].unit_cost = 0.5;
+        nation.cap_prices(&bread_tax);
+        assert!((nation.companies[0].price - 0.6).abs() < 1e-9);
+
+        // Under the ceiling, the price is left as it is
+        nation.companies[0].unit_cost = 1.0;
+        nation.cap_prices(&bread_tax);
+        assert!((nation.companies[0].price - 0.6).abs() < 1e-9);
+    }
+
+    #[test]
     fn a_minimum_wage_law_raises_the_wage_paid() {
         let minimum_wage = laws(
             "
@@ -1756,6 +1871,36 @@ mod tests {
     // ---------- Heating ----------
 
     #[test]
+    fn a_daughter_short_of_savings_sets_up_home_with_the_dowries_of_her_parents() {
+        let mut nation = nation_with_couple(); // ids 1 and 2, 100 in savings, bread at 1.0
+        let mut rng = rng();
+        nation.add_child(1, 2, Genome::default(), &mut rng); // id 3
+        nation.add_citizen(25, Gender::Male); // id 4, a single man with 100 in savings
+        let daughter = 2;
+        nation.citizens[daughter].gender = Gender::Female;
+        nation.citizens[daughter].birth_day = -20 * DAYS_PER_YEAR;
+        nation.citizens[daughter].bank_account.balance = 20.0; // 10 breads short
+
+        // Each parent put aside half of her dowry, 15 breads, above their own 30
+        let to_settle = nation.children_to_settle();
+        let gifts = nation.dowries_for(daughter, &to_settle, 1.0);
+        assert_eq!(gifts.len(), 2);
+        assert!(gifts.iter().all(|&(_, dowry)| (dowry - 15.0).abs() < 1e-9));
+
+        // They meet one day, and the parents pay
+        let mut days = 0;
+        while nation.form_couples(&mut rng) != (1, 2) {
+            days += 1;
+            assert!(days < 10_000, "they never met");
+        }
+        assert_eq!(nation.citizens[daughter].partner_id, Some(4));
+        assert!((nation.citizens[daughter].bank_account.balance - 50.0).abs() < 1e-9);
+        assert!((nation.citizens[0].bank_account.balance - 85.0).abs() < 1e-9);
+        assert!((nation.citizens[1].bank_account.balance - 85.0).abs() < 1e-9);
+        assert!(nation.children_to_settle().is_empty()); // the daughter is settled
+    }
+
+    #[test]
     fn households_are_couples_with_their_children() {
         let mut rng = rng();
         let mut nation = nation_with_couple(); // ids 1 and 2
@@ -1903,15 +2048,15 @@ mod tests {
 
         let (_, evenings) = nation.go_out(&Legislation::none(), &mut rng());
 
-        // At 0 on Spending, each spares 1 % of the savings above a cushion of 30 breads.
-        // The woman's 0.7 would pay 1.4 L: she stops at a litre. The man's 0.3 pays 0.6 L.
-        // The child stays home.
+        // At 0 on Spending and Foresight, each spares 1 % of the savings above their
+        // reserve: 30 breads, and 15 for their child. The woman's 0.55 would pay 1.1 L:
+        // she stops at a litre. The man's 0.15 pays 0.3 L. The child stays home.
         assert_eq!(evenings, 2);
         let went_out: Vec<bool> = nation.citizens.iter().map(|c| c.went_out).collect();
         assert_eq!(went_out, [true, true, false]);
         assert!((nation.citizens[0].bank_account.balance - 99.5).abs() < 1e-9);
-        assert!((nation.citizens[1].bank_account.balance - 59.7).abs() < 1e-9);
-        assert!((nation.companies[1].inventory.get(BEER) - 8.4).abs() < 1e-9);
+        assert!((nation.citizens[1].bank_account.balance - 59.85).abs() < 1e-9);
+        assert!((nation.companies[1].inventory.get(BEER) - 8.7).abs() < 1e-9);
     }
 
     #[test]

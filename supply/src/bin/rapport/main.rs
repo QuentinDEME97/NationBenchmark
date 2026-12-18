@@ -105,6 +105,8 @@ const KNOWN: &[Known] = &[
     known("births", "Naissances", "depuis la ligne précédente", Format::Count, 0),
     known("deaths", "Décès", "depuis la ligne précédente", Format::Count, 0),
     known("starved", "Morts de faim", "depuis la ligne précédente", Format::Count, 0),
+    known("couples", "Couples formés", "depuis la ligne précédente", Format::Count, 0),
+    known("dowries", "Dots", "données par un parent à un enfant qui s'installe", Format::Count, 0),
     known("nation.birth_rate", "Natalité", "naissances pour 1 000 habitants", Format::PerThousand, 0),
     known("nation.death_rate", "Mortalité", "décès pour 1 000 habitants", Format::PerThousand, 0),
     known("nation.infant_mortality", "Mortalité infantile", "pour 1 000 naissances, sur les dix dernières années", Format::PerThousand, 0),

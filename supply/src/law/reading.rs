@@ -43,6 +43,7 @@ struct RuleText {
     exempt_from: Option<String>,
     share: Option<String>,
     becomes: Option<String>,
+    sells_at_most: Option<String>,
     to: Option<String>,
     who: Option<String>,
     #[serde(rename = "if")]
@@ -106,7 +107,14 @@ fn check_names(laws: &[Law]) -> Result<(), String> {
 fn check_no_leading_bang(text: &str) -> Result<(), String> {
     for (index, line) in text.lines().enumerate() {
         let line = line.trim_start().trim_start_matches("- ");
-        for key in ["if:", "pays:", "pays_at_least:", "adds_to_price:", "share:"] {
+        for key in [
+            "if:",
+            "pays:",
+            "pays_at_least:",
+            "adds_to_price:",
+            "share:",
+            "sells_at_most:",
+        ] {
             let value = line.strip_prefix(key).unwrap_or("");
             if value.trim_start().starts_with('!') {
                 return Err(format!(
@@ -171,6 +179,7 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         ("merges_into", &text.merges_into),
         ("exempt_from", &text.exempt_from),
         ("becomes", &text.becomes),
+        ("sells_at_most", &text.sells_at_most),
     ];
     let verbs: Vec<&str> = written
         .iter()
@@ -179,8 +188,8 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
         .collect();
     if verbs.is_empty() {
         return Err(
-            "no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from \
-             or becomes"
+            "no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from, \
+             becomes or sells_at_most"
                 .to_string(),
         );
     }
@@ -196,6 +205,9 @@ fn check_rule(text: RuleText) -> Result<Rule, String> {
     }
     if verb_name == "becomes" {
         return check_nationalization(text, entity);
+    }
+    if verb_name == "sells_at_most" {
+        return check_price_ceiling(text, entity);
     }
     if text.share.is_some() {
         return Err("`share` only goes with `exempt_from`".to_string());
@@ -399,8 +411,39 @@ fn check_nationalization(text: RuleText, entity: EntityKind) -> Result<Rule, Str
     })
 }
 
+/// `sells_at_most: <price>`: a company may not ask more for its goods. The formula speaks
+/// of the company alone, as its condition.
+fn check_price_ceiling(text: RuleText, entity: EntityKind) -> Result<Rule, String> {
+    if entity != EntityKind::Company {
+        return Err("`sells_at_most` goes with `entity: Company`".to_string());
+    }
+    if text.to.is_some() || text.who.is_some() {
+        return Err("`sells_at_most` needs no `to:` or `who:`".to_string());
+    }
+    if text.every.is_some() {
+        return Err("`every` only goes with `pays`".to_string());
+    }
+    let ceiling = check_self_formula(
+        "sells_at_most",
+        text.sells_at_most.as_ref().unwrap(),
+        entity,
+    )?;
+    let condition = match &text.condition {
+        Some(condition) => Some(check_self_formula("if", condition, entity)?),
+        None => None,
+    };
+    Ok(Rule {
+        entity,
+        makes: check_makes(text.makes, entity)?,
+        verb: Verb::SellsAtMost(ceiling),
+        targets: Relation::State,
+        condition,
+        every: Every::Day,
+    })
+}
+
 /// A formula that speaks of the entity alone (`self.`, `price.`, `nation.`), for a rule
-/// without targets, such as an exemption or a nationalization.
+/// without targets, such as an exemption, a nationalization or a price ceiling.
 fn check_self_formula(key: &str, formula: &str, entity: EntityKind) -> Result<Expr, String> {
     let parsed = Expr::parse(formula).map_err(|error| format!("in `{key}: {formula}`: {error}"))?;
     let speaks_of_a_target = parsed
@@ -643,7 +686,7 @@ mod tests {
                   rules:
                     - entity: Company
                       to: employees",
-                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from or becomes",
+                "law \"L\", rule 1: no verb: write pays, pays_at_least, cannot, adds_to_price, merges_into, exempt_from, becomes or sells_at_most",
             ),
             (
                 "
@@ -879,6 +922,35 @@ mod tests {
         assert_eq!(
             rule("entity: Company\n      becomes: public\n      to: State"),
             "law \"N\", rule 1: `becomes` needs no `to:` or `who:`"
+        );
+    }
+
+    #[test]
+    fn a_price_ceiling_rule_is_read_and_its_mistakes_explained() {
+        let laws = read_laws(
+            "- law: taxe du pain
+  rules:
+    - entity: Company
+      makes: bread
+      sells_at_most: self.cost * 1.2
+      if: self.rivals == 0",
+        )
+        .unwrap();
+        assert!(matches!(laws[0].rules[0].verb, Verb::SellsAtMost(_)));
+
+        let rule = |rule: &str| error(&format!("- law: T\n  rules:\n    - {rule}"));
+        assert_eq!(
+            rule("entity: Citizen\n      sells_at_most: 1"),
+            "law \"T\", rule 1: `sells_at_most` goes with `entity: Company`"
+        );
+        assert_eq!(
+            rule("entity: Company\n      sells_at_most: 1\n      to: citizens"),
+            "law \"T\", rule 1: `sells_at_most` needs no `to:` or `who:`"
+        );
+        assert_eq!(
+            rule("entity: Company\n      sells_at_most: target.price"),
+            "law \"T\", rule 1: in `sells_at_most: target.price`: this rule only sees `self.`, \
+             `price.` and `nation.`"
         );
     }
 

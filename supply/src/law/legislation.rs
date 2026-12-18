@@ -59,6 +59,10 @@ pub enum Verb {
     /// `share` (1 without it: they are out of it). Such a rule speaks of `self` only: its
     /// `targets` are unused.
     ExemptFrom { law: String, share: Option<Expr> },
+    /// `sells_at_most: <price>`: a company may not ask more for its goods. The world asks
+    /// it once the company has set tomorrow's price. Such a rule speaks of `self` only: its
+    /// `targets` are unused.
+    SellsAtMost(Expr),
 }
 
 impl Law {
@@ -310,6 +314,27 @@ impl Legislation {
 
     /// Does a law keep this company, which waited in vain for a buyer, open as a public
     /// company (`becomes: public`)? The world asks it when no `merges_into` applies.
+    /// The lowest price a law lets `company` ask for its goods (`sells_at_most`), if one
+    /// does. Like a ban, a ceiling is lifted only by a whole exemption.
+    pub fn price_ceiling(&self, world: &dyn World, company: EntityRef) -> Option<f64> {
+        let year = year_of(world.day());
+        let mut ceiling: Option<f64> = None;
+        for (index, law) in self.laws.iter().enumerate() {
+            if !law.in_force(year) || self.exemption(world, company, index) >= 1.0 {
+                continue;
+            }
+            for rule in &law.rules {
+                if let Verb::SellsAtMost(formula) = &rule.verb {
+                    if rule.selects(world, company) && rule.applies(world, company, company) {
+                        let limit = Rule::amount(formula, world, company, company);
+                        ceiling = Some(ceiling.map_or(limit, |lowest| lowest.min(limit)));
+                    }
+                }
+            }
+        }
+        ceiling
+    }
+
     pub fn nationalizes(&self, world: &dyn World, company: EntityRef) -> bool {
         let year = year_of(world.day());
         self.laws.iter().enumerate().any(|(index, law)| {
@@ -883,5 +908,45 @@ mod tests {
         assert_eq!(whole.sales_taxes(&world, company), vec![0.0; 4]);
         assert_eq!(whole.minimum_payment(&world, company, worker), 0.0);
         assert!(whole.allows(&world, company, Action::Fire, worker));
+    }
+
+    #[test]
+    fn a_price_ceiling_keeps_the_lowest_limit_and_only_a_whole_exemption_lifts_it() {
+        let ceilings = |share: &str| {
+            laws(&format!(
+                "
+                - law: taxe du pain
+                  rules:
+                    - entity: Company
+                      makes: bread
+                      sells_at_most: price.bread * 0.5
+                - law: plafond
+                  rules:
+                    - entity: Company
+                      sells_at_most: 3
+                - law: aide
+                  rules:
+                    - entity: Company
+                      exempt_from: taxe du pain
+                      share: {share}
+                "
+            ))
+        };
+        let world = TestWorld::new(); // a bakery, and bread at 2.0
+        let bakery = EntityRef::Company(0);
+        assert_eq!(ceilings("0").price_ceiling(&world, bakery), Some(1.0));
+        assert_eq!(ceilings("0.5").price_ceiling(&world, bakery), Some(1.0));
+        assert_eq!(ceilings("1").price_ceiling(&world, bakery), Some(3.0));
+
+        let mills_only = laws(
+            "
+            - law: plafond
+              rules:
+                - entity: Company
+                  makes: flour
+                  sells_at_most: 1
+            ",
+        );
+        assert_eq!(mills_only.price_ceiling(&world, bakery), None);
     }
 }

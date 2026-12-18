@@ -11,8 +11,10 @@
 #   genes.<trait>.high : la part des citoyens à +0,4 ou plus (7 allèles + sur 10).
 # Au départ, environ 17 % des citoyens sont à chaque bout d'un trait.
 #
-# Aucun gène ne change encore les comportements : les moyennes ne bougent qu'avec
-# le hasard des naissances, des décès et des mutations.
+# Dépense, Travail, Audace et Prévoyance changent les comportements, Famille et Humeur
+# le bonheur seulement, Solidarité rien encore. Une moyenne qui bouge plus que le hasard
+# des naissances, des décès et des mutations (environ 0,07 en un siècle) dirait une
+# sélection.
 # Les lois ne voient pas les gènes : ces noms n'existent que dans les logs.
 
 every: year
@@ -44,3 +46,7 @@ columns:
   - genes.daring
   - genes.daring.low
   - genes.daring.high
+  # Prévoyance : imprévoyant → prévoyant
+  - genes.foresight
+  - genes.foresight.low
+  - genes.foresight.high
