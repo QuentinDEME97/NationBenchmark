@@ -34,9 +34,11 @@ pub const WOOD_PER_HOUSEHOLD: f64 = 15.0; // kg of firewood a household burns on
 pub const COLD_DEATH_FACTOR: f64 = 5.0; // a day without heating multiplies the risk of dying that day (an assumption)
 
 // Character settings: how the Spending and Work traits shape behaviour (see genome.rs)
-pub const MAX_PRICE_AVERAGE: f64 = 1.75; // max bread price at 0 on Spending
-pub const MAX_PRICE_PER_SPENDING: f64 = 2.0; // so up to 3.75 for the biggest spender
-pub const MAX_PRICE_FLOOR: f64 = 0.25; // even the stingiest buys bread at this price
+// The most a citizen pays for a bread, as a share of the day's means of their household:
+// all of them at 0 on Spending, half for the stingiest, one and a half for the biggest spender
+pub const BREAD_SHARE_AVERAGE: f64 = 1.0;
+pub const BREAD_SHARE_PER_SPENDING: f64 = 0.5;
+pub const MEANS_SAVINGS_DAYS: f64 = 30.0; // the means of a day count a month's share of the savings
 // The lowest wage accepted is a factor times what the household lacks without this job,
 // and at least a bread: 1.5 at 0 on Spending and Work
 pub const ACCEPTED_WAGE_FACTOR: f64 = 1.5;
@@ -255,13 +257,14 @@ impl Citizen {
         }
     }
 
-    /// Above this price the citizen does not buy bread, unless hungry: from 0.25 for the
-    /// stingiest to 3.75 for the biggest spender. This makes the demand curve: the more
-    /// expensive the bread, the fewer buyers. The bread price settles where the stingiest
-    /// start to refuse it.
-    pub fn max_bread_price(&self) -> f64 {
+    /// Above this price the citizen does not buy bread, unless hungry: a share of `means`,
+    /// what their household has a day per member (see `Nation::daily_means`). Bread is the
+    /// necessary: an average citizen puts all of it into a bread if need be, the stingiest
+    /// half, the biggest spender one and a half. This makes the demand curve: the dearer
+    /// the bread, the fewer buyers. It follows what the citizens have, not a sum of money.
+    pub fn max_bread_price(&self, means: f64) -> f64 {
         let spending = self.genome.trait_value(Trait::Spending);
-        (MAX_PRICE_AVERAGE + MAX_PRICE_PER_SPENDING * spending).max(MAX_PRICE_FLOOR)
+        (BREAD_SHARE_AVERAGE + BREAD_SHARE_PER_SPENDING * spending) * means
     }
 
     /// The lowest wage the citizen accepts for a job: a factor times what their household
@@ -772,15 +775,16 @@ mod tests {
     }
 
     #[test]
-    fn a_big_spender_pays_more_for_bread_than_a_stingy_one() {
+    fn a_citizen_pays_for_bread_up_to_a_share_of_their_means_bigger_for_a_spender() {
         let mut citizen = Citizen::new(1, 0, Gender::Female);
-        assert_eq!(citizen.max_bread_price(), 1.75); // an average genome
+        assert_eq!(citizen.max_bread_price(2.0), 2.0); // an average genome: all of it
+        assert_eq!(citizen.max_bread_price(4.0), 4.0); // twice the means, twice the price
 
         citizen.genome = Genome::default().with_trait(Trait::Spending, true);
-        assert_eq!(citizen.max_bread_price(), 3.75);
+        assert_eq!(citizen.max_bread_price(2.0), 3.0); // one and a half
 
         citizen.genome = Genome::default().with_trait(Trait::Spending, false);
-        assert_eq!(citizen.max_bread_price(), 0.25); // 1.75 - 2 is below the floor
+        assert_eq!(citizen.max_bread_price(2.0), 1.0); // half
     }
 
     #[test]

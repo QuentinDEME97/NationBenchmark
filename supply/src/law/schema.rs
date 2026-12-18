@@ -230,9 +230,8 @@ pub const ITEMS: [&str; 11] = [
 
 /// Numbers about the whole nation: `nation.population`. `bank_rate` and `founding_rate`
 /// are the bank's yearly rates (0.05 = 5 %) for a loan for wages or inputs and for a
-/// loan that founds a company. The last five are statistics of the last year closed
-/// (today's for unemployment): see `world/accounts.rs`, whose other statistics only the
-/// logs read.
+/// loan that founds a company. The last five are statistics of the last year closed: see
+/// `world/accounts.rs`, whose other statistics only the logs read.
 pub const NATION_FIELDS: [&str; 22] = [
     "population",
     "adults",

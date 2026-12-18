@@ -13,8 +13,8 @@ use super::finance::{BankCosts, Rates};
 use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
     BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, GRIEF_PARENT, GRIEF_PARTNER_OR_CHILD,
-    Gender, Hunger, PLEASURES, PREGNANCY_DAYS, Pregnancy, WOOD_PER_HOUSEHOLD, can_form_couple,
-    daily_conception_chance, draw_tastes,
+    Gender, Hunger, MEANS_SAVINGS_DAYS, PLEASURES, PREGNANCY_DAYS, Pregnancy, WOOD_PER_HOUSEHOLD,
+    can_form_couple, daily_conception_chance, draw_tastes,
 };
 use crate::calendar::{DAYS_PER_YEAR, Day, WINTER_LENGTH, is_winter};
 use crate::law::{Action, EntityRef, Legislation};
@@ -431,7 +431,8 @@ impl Nation {
     ///    the wage it offers;
     /// 4. the wages offered move for tomorrow: up where a job seeker turned a job down
     ///    because it paid too little and nobody took it, down where people still look
-    ///    for work. A contract signed never moves down.
+    ///    for work, but never below what the company pays those already there. A
+    ///    contract signed never moves down.
     ///
     /// Returns the raises granted, and the employees who left for want of one.
     fn labor_market(&mut self, legislation: &Legislation, rng: &mut StdRng) -> (u32, u32) {
@@ -556,7 +557,17 @@ impl Nation {
         }
 
         // 4. The wages offered move for tomorrow, but a company never offers more than
-        //    what a worker brings in
+        //    what a worker brings in, nor a newcomer less than it pays the lowest paid of
+        //    those already there: employers avoid paying a newcomer less than those who
+        //    do the same work (internal equity)
+        let mut lowest_contract = vec![f64::INFINITY; self.companies.len()];
+        for citizen in &self.citizens {
+            if let Some(c) = citizen.employer {
+                if self.companies[c].owner != Some(citizen.id) {
+                    lowest_contract[c] = lowest_contract[c].min(citizen.contract_wage);
+                }
+            }
+        }
         for (c, company) in self.companies.iter_mut().enumerate() {
             // A job turned down rises only if it is still open: a company that found
             // someone else keeps its wage. A job nobody applied for keeps its wage too:
@@ -565,6 +576,9 @@ impl Nation {
                 company.wage *= WAGE_UP;
             } else if still_seeking > 0 {
                 company.wage *= WAGE_DOWN;
+            }
+            if lowest_contract[c].is_finite() {
+                company.wage = company.wage.max(lowest_contract[c]);
             }
             if caps[c] > 0.0 {
                 company.wage = company.wage.min(caps[c]);
@@ -612,24 +626,50 @@ impl Nation {
         let mut lacks = Vec::with_capacity(households.len());
         for (household, members) in households.into_iter().enumerate() {
             let needs = bread * members.len() as f64 + heating;
-            let comes_in: f64 = members
-                .iter()
-                .map(|&i| {
-                    let member = &self.citizens[i];
-                    let wage = if member.employer.is_some() {
-                        member.wage_today
-                    } else {
-                        0.0
-                    };
-                    wage + member.other_income
-                })
-                .sum();
-            lacks.push(needs - comes_in);
+            lacks.push(needs - self.income_of(&members));
             for i in members {
                 household_of[i] = household;
             }
         }
         (household_of, lacks)
+    }
+
+    /// What each household has a day, per member: what comes in (see `income_of`), plus
+    /// a month's share of its members' savings (`MEANS_SAVINGS_DAYS`). The household of
+    /// each citizen (by position of the citizen), and the means of each household.
+    pub(super) fn daily_means(&self) -> (Vec<usize>, Vec<f64>) {
+        let households = self.households();
+        let mut household_of = vec![0; self.citizens.len()];
+        let mut means = Vec::with_capacity(households.len());
+        for (household, members) in households.into_iter().enumerate() {
+            let savings: f64 = members
+                .iter()
+                .map(|&i| self.citizens[i].bank_account.balance)
+                .sum();
+            let a_day = self.income_of(&members) + savings / MEANS_SAVINGS_DAYS;
+            means.push(a_day / members.len() as f64);
+            for i in members {
+                household_of[i] = household;
+            }
+        }
+        (household_of, means)
+    }
+
+    /// What comes in each day to these members of a household: the wage of those who
+    /// have a job, and what they receive besides wages (see `Citizen::other_income`).
+    fn income_of(&self, members: &[usize]) -> f64 {
+        members
+            .iter()
+            .map(|&i| {
+                let member = &self.citizens[i];
+                let wage = if member.employer.is_some() {
+                    member.wage_today
+                } else {
+                    0.0
+                };
+                wage + member.other_income
+            })
+            .sum()
     }
 
     /// The wage floor the law sets for every worker of this company: the lowest of their
@@ -770,6 +810,7 @@ impl Nation {
     fn buy_bread(&mut self, legislation: &Legislation, rng: &mut StdRng) -> Vec<f64> {
         let bakeries = self.sellers_by_price(BREAD, rng);
         let index_by_id = self.index_by_id();
+        let (household_of, means) = self.daily_means();
 
         // The tax the law adds to the price of a bread today (a VAT), law by law,
         // at each bakery
@@ -781,13 +822,14 @@ impl Nation {
 
         for index in random_order(self.citizens.len(), rng) {
             let eater = &self.citizens[index];
-            // A hungry citizen pays any price they can afford
+            let payer = self.payer_index(index, &index_by_id);
+            // A hungry citizen pays any price they can afford. Otherwise, the one who pays
+            // decides, out of what the household has a day
             let max_price = if eater.is_hungry() {
                 f64::INFINITY
             } else {
-                eater.max_bread_price()
+                self.citizens[payer].max_bread_price(means[household_of[index]])
             };
-            let payer = self.payer_index(index, &index_by_id);
 
             let wanted = eater.bread_wanted();
             let mut sold = 0.0;
@@ -969,6 +1011,11 @@ impl Nation {
     fn close_day(&mut self) {
         let today = self.day;
         let prices = self.prices();
+        // How many open companies make each item: a company with rivals competes on price
+        let mut makers: HashMap<u32, usize> = HashMap::new();
+        for company in self.companies.iter().filter(|company| !company.closed) {
+            *makers.entry(company.output()).or_default() += 1;
+        }
         let mut wages = vec![0.0; self.companies.len()];
         let mut paid = vec![0; self.companies.len()];
         for citizen in &self.citizens {
@@ -1001,7 +1048,8 @@ impl Nation {
             // A loan paid back is no cost: the money borrowed was counted when it was spent
             let paid_today = wages[c] + company.interest_per_day();
             company.count_costs(paid_today);
-            company.adjust_market(today, left, unit_cost);
+            let has_rivals = makers[&output] > 1;
+            company.adjust_market(today, left, unit_cost, has_rivals);
         }
         self.compete();
     }
@@ -1586,6 +1634,40 @@ mod tests {
     }
 
     #[test]
+    fn a_household_has_a_day_what_comes_in_and_a_month_of_its_savings_per_member() {
+        let mut nation = nation_with_couple(); // two adults with 100 each
+        hire(&mut nation, 1, 0, 2.0); // he earns 2 a day
+        nation.citizens[0].other_income = 1.0; // she receives 1 a day from a law
+
+        let (household_of, means) = nation.daily_means();
+
+        assert_eq!(household_of[0], household_of[1]);
+        let expected = (2.0 + 1.0 + 200.0 / 30.0) / 2.0;
+        assert!((means[household_of[0]] - expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_citizen_buys_bread_up_to_what_their_household_has_a_day() {
+        // Two singles, each their own household, and bread at 1.0
+        let mut nation = Nation::new(1, "Test");
+        nation.add_citizen(30, Gender::Female);
+        nation.add_citizen(30, Gender::Male);
+        for citizen in &mut nation.citizens {
+            citizen.genome = Genome::default(); // puts all of a day's means into bread
+        }
+        nation.companies.push(bread_company());
+        nation.companies[0].inventory.add(BREAD, 10.0);
+        // Nothing comes in. Her 15 saved make 0.5 a day: too little. His 300 make 10
+        nation.citizens[0].bank_account.balance = 15.0;
+        nation.citizens[1].bank_account.balance = 300.0;
+
+        nation.buy_bread(&Legislation::none(), &mut rng());
+
+        assert_eq!(nation.citizens[0].bank_account.balance, 15.0);
+        assert_eq!(nation.citizens[1].bank_account.balance, 299.0);
+    }
+
+    #[test]
     fn a_citizen_whose_partner_works_settles_for_a_lower_wage() {
         let mut nation = nation_with_couple(); // the bakery pays 1.0: one bread
         stock_the_bakery(&mut nation);
@@ -2097,7 +2179,7 @@ mod tests {
     }
 
     #[test]
-    fn a_newcomer_signs_for_the_wage_offered_and_keeps_it_when_the_offer_falls() {
+    fn a_newcomer_signs_for_the_wage_offered_that_day_and_is_paid_it() {
         let mut nation = nation_with_couple(); // bread at 1.0
         stock_the_bakery(&mut nation);
         nation.companies[0].planned_output = 1.0; // one job
@@ -2106,17 +2188,34 @@ mod tests {
             citizen.bank_account.balance = 5.0; // in need: takes any job paid a bread
         }
 
-        // One of them takes the job and signs for 2.0. The other still looks for work:
-        // the wage offered falls
+        // One of them takes the job and signs for 2.0, whatever the wage offered tomorrow
         nation.labor_market(&Legislation::none(), &mut rng());
         let worker = (0..2)
             .find(|&i| nation.citizens[i].employer == Some(0))
             .unwrap();
         assert_eq!(nation.citizens[worker].contract_wage, 2.0);
-        assert!(nation.companies[0].wage < 2.0);
 
+        nation.companies[0].wage = 1.0;
         nation.pay_wages(&Legislation::none());
         assert_eq!(nation.citizens[worker].wage_today, 2.0);
+    }
+
+    #[test]
+    fn a_company_never_offers_a_newcomer_less_than_it_pays_those_already_there() {
+        let mut nation = nation_with_couple(); // bread at 1.0
+        stock_the_bakery(&mut nation);
+        nation.companies[0].planned_output = 1.0; // one job, hers
+        nation.companies.push(water_company()); // one job, his
+        hire(&mut nation, 0, 0, 1.2);
+        hire(&mut nation, 1, 1, 1.5);
+        nation.companies[1].wage = 1.5;
+        nation.add_citizen(30, Gender::Male); // looks for work, and finds no job open
+        nation.citizens[2].genome = hard_worker();
+
+        nation.labor_market(&Legislation::none(), &mut rng());
+
+        assert_eq!(nation.citizens[2].employer, None);
+        assert_eq!(nation.companies[1].wage, 1.5); // it would have fallen by 0.5 %
     }
 
     #[test]
@@ -2138,6 +2237,7 @@ mod tests {
 
         // Water sells at 0.15: she brings in 1.5, and leaves. The jobs open pay too little
         hire(&mut nation, 0, 1, 1.0);
+        nation.companies[1].wage = 1.0;
         nation.companies[1].price = 0.15;
         assert_eq!(
             nation.labor_market(&Legislation::none(), &mut rng()),

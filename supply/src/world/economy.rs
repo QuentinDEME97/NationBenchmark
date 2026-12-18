@@ -126,6 +126,7 @@ pub const PRICE_DOWN_UNSOLD: f64 = 0.97; // too much left in the evening, a week
 pub const UNSOLD_DAYS: u32 = 7; // one bad day is not a trend: a week of goods left over lowers the price
 pub const PRICE_DOWN_REFUSED: f64 = 0.99; // some customers found it too expensive
 pub const PRICE_PROBE_UP: f64 = 1.01; // nobody refused: try a slightly higher price (as in Primer's video)
+pub const PRICE_DOWN_COMPETITION: f64 = 0.99; // with rivals: 1 % a day towards its costs, to win customers
 pub const MIN_MARGIN: f64 = 1.2; // floor price = unit cost + 20 % (covers waste and gives a profit)
 
 // Company money and wages
@@ -861,8 +862,9 @@ impl Company {
     }
 
     /// End of day: the company looks at its numbers, adjusts its price, then its plan.
-    /// `left` is what was not sold today (thrown away for bread).
-    pub fn adjust_market(&mut self, today: Day, left: f64, unit_cost: f64) {
+    /// `left` is what was not sold today (thrown away for bread). `has_rivals`: other open
+    /// companies make what it makes.
+    pub fn adjust_market(&mut self, today: Day, left: f64, unit_cost: f64, has_rivals: bool) {
         self.unit_cost = unit_cost;
         let shortage = self.last_demand > self.last_sold;
         let seasonal = self.recipe().season.is_some();
@@ -901,9 +903,15 @@ impl Company {
             }
         } else if self.last_refused > 0 {
             self.price *= PRICE_DOWN_REFUSED;
+        } else if has_rivals {
+            // Competition: a company that turns nobody away lowers its price towards its
+            // costs, to win the customers of its rivals
+            if !shortage && self.price > unit_cost * MIN_MARGIN {
+                self.price *= PRICE_DOWN_COMPETITION;
+            }
         } else if price_is_probed(self.output()) && sold_today {
-            // Nobody refused: maybe customers would accept a bit more.
-            // This anchors the bread price to what citizens are willing to pay.
+            // Alone in its trade, and nobody refused: maybe customers would accept a bit
+            // more. This anchors the price to what citizens are willing to pay.
             self.price *= PRICE_PROBE_UP;
         }
         self.price = self.price.max(unit_cost * MIN_MARGIN);
@@ -1488,7 +1496,7 @@ mod tests {
         company.last_sold = 5.0;
         company.held_back = false;
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert!(company.price < PRICE_UP); // at most the small probing step
         assert!(company.planned_output > 5.0);
@@ -1501,11 +1509,11 @@ mod tests {
         company.last_sold = 2.0;
         company.cost_price = 1.005; // its costs need half a percent more
 
-        company.adjust_market(0, 10.0, 0.1); // bread left over: it would lower its price
+        company.adjust_market(0, 10.0, 0.1, false); // bread left over: it would lower its price
         assert_eq!(company.price, 1.005); // up to its costs, never beyond
 
         company.cost_price = 2.0;
-        company.adjust_market(1, 0.0, 0.1);
+        company.adjust_market(1, 0.0, 0.1, false);
         assert!((company.price - 1.005 * PRICE_UP_TO_COSTS).abs() < 1e-12); // 1 % a day
     }
 
@@ -1514,7 +1522,7 @@ mod tests {
         let mut company = bread_company();
         company.cost_price = 2.0; // below its costs, but nobody bought anything today
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert_eq!(company.price, 1.0);
     }
@@ -1565,7 +1573,7 @@ mod tests {
         company.held_back = true;
         company.cost_price = 2.0;
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert_eq!(company.price, PRICE_UP);
     }
@@ -1577,7 +1585,7 @@ mod tests {
         company.last_sold = 5.0;
         company.held_back = true;
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert!(company.price > 1.0);
     }
@@ -1588,7 +1596,7 @@ mod tests {
         for day in 0..UNSOLD_DAYS {
             company.last_demand = 2.0;
             company.last_sold = 2.0;
-            company.adjust_market(day as Day, 3.0, 0.1);
+            company.adjust_market(day as Day, 3.0, 0.1, false);
             assert!(company.planned_output < 5.0); // the plan follows at once
             if day + 1 < UNSOLD_DAYS {
                 assert_eq!(company.price, 1.0); // one bad day is not a trend
@@ -1604,7 +1612,7 @@ mod tests {
         company.last_sold = 5.0;
         company.last_refused = 3;
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert!(company.price < 1.0);
     }
@@ -1615,9 +1623,29 @@ mod tests {
         company.last_demand = 5.0;
         company.last_sold = 5.0;
 
-        company.adjust_market(0, 0.0, 0.1);
+        company.adjust_market(0, 0.0, 0.1, false);
 
         assert_eq!(company.price, PRICE_PROBE_UP);
+    }
+
+    #[test]
+    fn a_company_with_rivals_lowers_its_price_towards_its_costs_instead_of_raising_it() {
+        let mut company = bread_company(); // sells at 1.0
+        company.last_sold = 5.0;
+
+        // It turns customers away: its price holds
+        company.last_demand = 6.0;
+        company.adjust_market(0, 0.0, 0.1, true);
+        assert_eq!(company.price, 1.0);
+
+        // It serves everyone: 1 % lower, to win customers
+        company.last_demand = 5.0;
+        company.adjust_market(0, 0.0, 0.1, true);
+        assert_eq!(company.price, PRICE_DOWN_COMPETITION);
+
+        // Down to what a unit costs and a fifth, never below
+        company.adjust_market(0, 0.0, 0.83, true);
+        assert_eq!(company.price, 0.83 * MIN_MARGIN);
     }
 
     #[test]
@@ -1666,7 +1694,7 @@ mod tests {
         farm.last_demand = 30.0; // asked for 30, but nothing left to sell
         farm.last_sold = 0.0;
 
-        farm.adjust_market(0, 0.0, 0.1);
+        farm.adjust_market(0, 0.0, 0.1, false);
 
         assert!(farm.demand_ema > 10.0);
     }
@@ -1676,7 +1704,7 @@ mod tests {
         let mut company = bread_company();
 
         // Nothing sold: the price drops, but not below unit cost + margin.
-        company.adjust_market(0, 5.0, 0.99);
+        company.adjust_market(0, 5.0, 0.99, false);
 
         assert!((company.price - 0.99 * MIN_MARGIN).abs() < 1e-12);
     }
@@ -1704,7 +1732,7 @@ mod tests {
         };
         let mut sawmill = Company::new(factory, 0.02, 100.0); // 100 kg a day last winter
 
-        sawmill.adjust_market(200, 0.0, 0.01); // a day of July, with an empty stock
+        sawmill.adjust_market(200, 0.0, 0.01, false); // a day of July, with an empty stock
 
         // The whole next winter, spread over the 254 days left until it ends
         let winter = 151.0 * 100.0 * STOCK_MARGIN;
@@ -1806,12 +1834,12 @@ mod tests {
         let wanted = 3.0 * (STOCK_DAYS + 299.0);
 
         // Nothing in progress: it makes the demand, and catches up over the 300 days of a pig
-        farm.adjust_market(0, 0.0, 0.1);
+        farm.adjust_market(0, 0.0, 0.1, false);
         assert!((farm.planned_output - (3.0 + wanted / 300.0)).abs() < 1e-9);
 
         // 12 pigs in progress and 18 kg in stock make it up: it makes just the demand
         farm.batches_in_progress = vec![100; 12];
-        farm.adjust_market(1, 18.0, 0.1);
+        farm.adjust_market(1, 18.0, 0.1, false);
         assert!((farm.planned_output - 3.0).abs() < 1e-9);
     }
 
