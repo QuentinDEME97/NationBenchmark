@@ -20,6 +20,8 @@ pub const LOGS: u32 = 8;
 pub const FIREWOOD: u32 = 9;
 pub const LOANS: u32 = 10; // what the bank "makes": it sells no goods
 pub const BEER: u32 = 11;
+pub const PORK: u32 = 12;
+pub const CHARCUTERIE: u32 = 13;
 
 pub struct Item {
     pub id: u32,
@@ -28,7 +30,7 @@ pub struct Item {
 }
 
 /// Every item of the simulation.
-pub static ITEMS: [Item; 11] = [
+pub static ITEMS: [Item; 13] = [
     Item {
         id: WATER,
         name: "water",
@@ -84,6 +86,16 @@ pub static ITEMS: [Item; 11] = [
         name: "beer",
         unit: "L",
     },
+    Item {
+        id: PORK,
+        name: "pork",
+        unit: "kg",
+    },
+    Item {
+        id: CHARCUTERIE,
+        name: "charcuterie",
+        unit: "kg",
+    },
 ];
 
 /// The item with this id.
@@ -123,6 +135,11 @@ pub const WAGE_UP: f64 = 1.02; // a job seeker turned down an open job: it paid 
 pub const WAGE_DOWN: f64 = 0.995; // people are still looking for work
 pub const RESERVE_DAYS: f64 = 60.0; // a company keeps the cost of 60 days of sales; the rest is spare money
 
+// By-products (the mill's bran): their price follows the buyers, a month at a time
+pub const BYPRODUCT_DAYS: Day = 30;
+pub const BYPRODUCT_PRICE_UP: f64 = 1.03; // the buyers took all that was made
+pub const BYPRODUCT_PRICE_DOWN: f64 = 0.97; // some piled up
+
 #[derive(Debug, Default)]
 pub struct BankAccount {
     pub balance: f64,
@@ -139,12 +156,12 @@ pub fn spoils_overnight(item: u32) -> bool {
     item == BREAD
 }
 
-/// Citizens refuse bread and beer when they find them too expensive, so the baker and
-/// the innkeeper can try a higher price while nobody refuses. Firewood is bought at any
-/// price in winter, and the other goods by companies: their prices only follow costs
-/// and stocks.
+/// Citizens refuse bread, beer and charcuterie when they find them too expensive, so the
+/// baker, the innkeeper and the charcutier can try a higher price while nobody refuses.
+/// Firewood is bought at any price in winter, and the other goods by companies: their
+/// prices only follow costs and stocks.
 pub fn price_is_probed(item: u32) -> bool {
-    item == BREAD || item == BEER
+    item == BREAD || item == BEER || item == CHARCUTERIE
 }
 
 /// Firewood is only bought in winter: it must be stocked before.
@@ -177,6 +194,15 @@ impl Recipe {
             }
         }
         0.0
+    }
+
+    /// What the recipe makes besides its main output and does not use again, sold apart:
+    /// the mill's bran, but not the baker's sourdough. None if there is none.
+    pub fn byproduct(&self) -> Option<u32> {
+        self.outputs[1..]
+            .iter()
+            .map(|&(item, _)| item)
+            .find(|&item| self.inputs.iter().all(|&(input, _)| input != item))
     }
 
     /// Main output of one batch, minus what the batch itself uses of it (the seed for wheat).
@@ -352,8 +378,21 @@ impl Factory {
     }
 }
 
+/// The market of a company's by-product (see `Recipe::byproduct`), like the mill's bran.
+/// What the goods cost is all on the main output: the by-product costs nothing to make,
+/// and its price only follows the buyers (see `Company::adjust_byproduct_price`).
+#[derive(Debug, Default)]
+pub struct Byproduct {
+    pub price: f64,
+    /// Sold today, and since the last time its price moved
+    pub sold_today: f64,
+    pub sold_since_check: f64,
+    /// Its stock the last time its price moved
+    pub stock_at_check: f64,
+}
+
 /// A company runs a factory: it hires workers, buys inputs, produces and sells.
-/// It makes one product, with the first recipe of its factory.
+/// It makes one product, with the first recipe of its factory, and may sell a by-product.
 pub struct Company {
     pub factory: Factory,
     pub inventory: Inventory,
@@ -413,6 +452,8 @@ pub struct Company {
     /// Hectares of a farm, all sown every year (0 for a company without a season). It
     /// grows when the customers ask for more (see `clear_land`).
     pub land: u32,
+    /// What it makes besides its main output and sells apart, if it does: the mill's bran
+    pub byproduct_market: Byproduct,
 }
 
 impl Company {
@@ -445,6 +486,7 @@ impl Company {
             ownerless_since: None,
             closed: false,
             land: 0,
+            byproduct_market: Byproduct::default(),
         }
     }
 
@@ -454,6 +496,30 @@ impl Company {
 
     pub fn output(&self) -> u32 {
         self.recipe().main_output()
+    }
+
+    /// The item it sells besides its main output, if any: the mill's bran.
+    pub fn byproduct(&self) -> Option<u32> {
+        self.recipe().byproduct()
+    }
+
+    /// Its price for an item it sells: its main output, or its by-product.
+    pub fn price_of(&self, item: u32) -> f64 {
+        if item == self.output() {
+            self.price
+        } else {
+            self.byproduct_market.price
+        }
+    }
+
+    /// What it can sell of an item: of its main output (see `for_sale`), or all of its
+    /// by-product.
+    pub fn for_sale_of(&self, item: u32) -> f64 {
+        if item == self.output() {
+            self.for_sale()
+        } else {
+            self.inventory.get(item)
+        }
     }
 
     /// The bank lends money: it has a banker but makes and sells no goods.
@@ -524,7 +590,8 @@ impl Company {
     /// Money kept in the bank to pay the coming inputs and wages: the cost of 60 days
     /// of usual sales, and at least of one batch. Firewood is sold in winter but made
     /// all year: its maker keeps the cost of a whole winter of sales. A company pays at
-    /// least one wage a day, so it always keeps at least that many days of one wage.
+    /// least one wage a day, so it always keeps at least that many days of one wage, and
+    /// the wage until its goods are made if they take longer (300 days for a pig farm).
     /// The bank also borrows up to it for its own needs.
     pub fn cash_reserve(&self) -> f64 {
         let days = if needed_in_winter(self.output()) {
@@ -533,7 +600,8 @@ impl Company {
             RESERVE_DAYS
         };
         let quantity = (days * self.demand_ema).max(self.recipe().net_output());
-        (quantity * self.unit_cost).max(days * self.wage)
+        let wage_days = days.max(self.recipe().days as f64);
+        (quantity * self.unit_cost).max(wage_days * self.wage)
     }
 
     /// Money beyond the cash reserve.
@@ -553,6 +621,7 @@ impl Company {
         self.last_demand = 0.0;
         self.last_sold = 0.0;
         self.last_refused = 0;
+        self.byproduct_market.sold_today = 0.0;
     }
 
     /// Starts as many of the wanted batches as the workers and the inputs allow.
@@ -674,6 +743,25 @@ impl Company {
         sold
     }
 
+    /// Another company buys up to `wanted` units of the by-product. They take no cost with
+    /// them: it is all on the main output. Returns the quantity sold.
+    pub fn sell_byproduct(&mut self, wanted: f64, buyer: &mut BankAccount) -> f64 {
+        let Some(item) = self.byproduct() else {
+            return 0.0;
+        };
+        let price = self.byproduct_market.price;
+        if buyer.balance < price * wanted {
+            return 0.0;
+        }
+        let sold = wanted.min(self.inventory.get(item));
+        self.inventory.add(item, -sold);
+        buyer.balance -= sold * price;
+        self.bank_account.balance += sold * price;
+        self.byproduct_market.sold_today += sold;
+        self.byproduct_market.sold_since_check += sold;
+        sold
+    }
+
     /// Days until the next harvest: the first batch in progress,
     /// or else the next season plus the growing time.
     pub fn days_until_harvest(&self, today: Day) -> Day {
@@ -700,13 +788,15 @@ impl Company {
     }
 
     /// Evening, before `adjust_market`: what the company paid out today (wages and
-    /// interest) goes into the work in progress, and today's sales join its smoothed
-    /// revenue. What it pays back of its loans is no cost: the money borrowed was counted
-    /// when it was spent.
+    /// interest) goes into the work in progress, and today's sales, by-product included,
+    /// join its smoothed revenue. What it pays back of its loans is no cost: the money
+    /// borrowed was counted when it was spent.
     pub fn count_costs(&mut self, paid_today: f64) {
         self.work_cost += paid_today;
         let days = self.watch_days();
-        self.revenue_ema += (self.last_sold * self.price - self.revenue_ema) / days;
+        let byproduct = &self.byproduct_market;
+        let sales = self.last_sold * self.price + byproduct.sold_today * byproduct.price;
+        self.revenue_ema += (sales - self.revenue_ema) / days;
     }
 
     /// Takes `quantity` of its goods out of the stock (sold, sown, thrown away): they
@@ -791,9 +881,39 @@ impl Company {
             // The harvest of all its land, seed taken back, as a daily output
             self.land as f64 * self.recipe().net_output() / DAYS_PER_YEAR as f64
         } else {
-            // Make the demand, plus or minus what brings the stock back to target within a week
-            (self.demand_ema + (target - left) / STOCK_DAYS).max(0.0)
+            // Make the demand, plus or minus what brings the stock back to target within a
+            // week, or within the time a batch takes if longer. The goods still in the making
+            // count: a batch that takes 300 days needs 300 days of demand in progress, on
+            // top of the stock.
+            let recipe = self.recipe();
+            let days = recipe.days.max(1) as f64;
+            let in_progress = self.batches_in_progress.len() as f64 * recipe.outputs[0].1;
+            let wanted = target + self.demand_ema * (days - 1.0);
+            (self.demand_ema + (wanted - left - in_progress) / STOCK_DAYS.max(days)).max(0.0)
         };
+        self.adjust_byproduct_price(today);
+    }
+
+    /// The by-product costs nothing to make, and its price only follows the buyers: every
+    /// 30 days, it rises by 3 % if they took all that was made meanwhile (its stock did
+    /// not grow), and falls by 3 % if some piled up. Day by day, a buyer who gathers what
+    /// a batch needs takes all there is, whatever the price: only the month tells.
+    pub fn adjust_byproduct_price(&mut self, today: Day) {
+        let Some(item) = self.byproduct() else {
+            return;
+        };
+        if today % BYPRODUCT_DAYS != 0 {
+            return;
+        }
+        let stock = self.inventory.get(item);
+        let market = &mut self.byproduct_market;
+        if stock > market.stock_at_check {
+            market.price *= BYPRODUCT_PRICE_DOWN;
+        } else if market.sold_since_check > 0.0 {
+            market.price *= BYPRODUCT_PRICE_UP;
+        }
+        market.stock_at_check = stock;
+        market.sold_since_check = 0.0;
     }
 }
 
@@ -1553,6 +1673,116 @@ mod tests {
         assert!((sawmill.planned_output - winter / 254.0).abs() < 1e-9);
         assert_eq!(sawmill.demand_ema, 100.0); // nobody bought in July: the memory stays
         assert!((sawmill.cash_reserve() - winter * 0.01).abs() < 1e-9);
+    }
+
+    /// Test mill: 500 kg of wheat give 390 kg of flour and 100 kg of bran, sold at 0.1.
+    fn mill_company() -> Company {
+        let recipe = Recipe {
+            inputs: vec![(WHEAT, 500.0)],
+            outputs: vec![(FLOUR, 390.0), (BRAN, 100.0)],
+            labor: 1.0,
+            days: 1,
+            season: None,
+        };
+        let factory = Factory {
+            name: "mill".to_string(),
+            recipes: vec![recipe],
+        };
+        let mut mill = Company::new(factory, 0.6, 100.0);
+        mill.byproduct_market.price = 0.1;
+        mill
+    }
+
+    /// Test pig farm: a pig of 75 kg takes 300 days, 10 worker-days and nothing bought.
+    fn pig_company() -> Company {
+        let recipe = Recipe {
+            outputs: vec![(PORK, 75.0)],
+            labor: 10.0,
+            days: 300,
+            ..Default::default()
+        };
+        let factory = Factory {
+            name: "pig farm".to_string(),
+            recipes: vec![recipe],
+        };
+        Company::new(factory, 1.0, 3.0)
+    }
+
+    #[test]
+    fn a_mill_sells_its_bran_apart_and_the_bran_takes_no_cost() {
+        let mut mill = mill_company();
+        mill.inventory.add(FLOUR, 390.0);
+        mill.inventory.add(BRAN, 100.0);
+        mill.stock_cost = 195.0; // the flour cost 0.5 a kilo, the bran nothing
+        let mut buyer = BankAccount { balance: 100.0 };
+
+        assert_eq!(mill.byproduct(), Some(BRAN));
+        assert_eq!(mill.sell_byproduct(60.0, &mut buyer), 60.0);
+
+        assert!((buyer.balance - 94.0).abs() < 1e-9);
+        assert!((mill.bank_account.balance - (COMPANY_START_MONEY + 6.0)).abs() < 1e-9);
+        assert_eq!(mill.stock_cost, 195.0);
+        assert_eq!(mill.for_sale_of(BRAN), 40.0);
+        assert_eq!(mill.for_sale_of(FLOUR), 390.0);
+        // What the bran brings in counts in the sales the bank lends on
+        mill.revenue_ema = 0.0;
+        mill.count_costs(0.0);
+        assert!((mill.revenue_ema - 6.0 / COST_DAYS).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_bakers_sourdough_is_no_by_product() {
+        let recipe = Recipe {
+            inputs: vec![(FLOUR, 1.0), (YEAST, 0.015)],
+            outputs: vec![(BREAD, 3.0), (YEAST, 0.02)],
+            ..Default::default()
+        };
+        assert_eq!(recipe.byproduct(), None);
+    }
+
+    #[test]
+    fn the_price_of_bran_follows_its_buyers_a_month_at_a_time() {
+        let mut mill = mill_company(); // bran at 0.1
+        let mut buyer = BankAccount { balance: 1_000.0 };
+
+        // Nobody buys the bran it makes: it piles up, and its price falls by 3 % a month
+        mill.inventory.add(BRAN, 3_000.0);
+        mill.adjust_byproduct_price(29);
+        assert_eq!(mill.byproduct_market.price, 0.1);
+        mill.adjust_byproduct_price(30);
+        assert!((mill.byproduct_market.price - 0.1 * BYPRODUCT_PRICE_DOWN).abs() < 1e-12);
+
+        // A buyer takes all it makes, and more: its price rises by 3 %
+        mill.inventory.add(BRAN, 3_000.0);
+        mill.sell_byproduct(4_000.0, &mut buyer);
+        mill.adjust_byproduct_price(60);
+        let price = 0.1 * BYPRODUCT_PRICE_DOWN * BYPRODUCT_PRICE_UP;
+        assert!((mill.byproduct_market.price - price).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_company_counts_its_batches_in_progress_in_its_plan() {
+        // For 3 kg of pork a day, a week of stock and 299 days of pigs in progress
+        let mut farm = pig_company();
+        farm.last_demand = 3.0;
+        let wanted = 3.0 * (STOCK_DAYS + 299.0);
+
+        // Nothing in progress: it makes the demand, and catches up over the 300 days of a pig
+        farm.adjust_market(0, 0.0, 0.1);
+        assert!((farm.planned_output - (3.0 + wanted / 300.0)).abs() < 1e-9);
+
+        // 12 pigs in progress and 18 kg in stock make it up: it makes just the demand
+        farm.batches_in_progress = vec![100; 12];
+        farm.adjust_market(1, 18.0, 0.1);
+        assert!((farm.planned_output - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_company_keeps_the_wage_until_its_goods_are_made() {
+        let farm = pig_company(); // a pig takes 300 days; the wage is 1.0
+        assert_eq!(farm.cash_reserve(), 300.0);
+        let bakery = bread_company(); // a bread takes a day: 60 days of a wage
+        assert_eq!(bakery.cash_reserve(), 60.0);
     }
 
     #[test]

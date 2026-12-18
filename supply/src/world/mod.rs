@@ -13,6 +13,7 @@ mod law_view;
 mod nation;
 mod people;
 mod start;
+mod trades;
 
 pub use accounts::STATISTICS;
 pub use economy::{BREAD, FIREWOOD, FLOUR, WHEAT, item};

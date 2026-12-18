@@ -587,7 +587,8 @@ mod tests {
                       makes: [bread, cake]
                       pays: 1
                       to: State",
-                "law \"L\", rule 1: unknown item `cake` in makes (known: bread, flour, wheat, water, salt, logs, firewood, beer)",
+                "law \"L\", rule 1: unknown item `cake` in makes (known: bread, flour, wheat, water, salt, logs, \
+                 firewood, beer, bran, pork, charcuterie)",
             ),
             (
                 "
@@ -664,7 +665,7 @@ mod tests {
                       pays: price.butter
                       to: State",
                 "law \"L\", rule 1: in `pays: price.butter`: unknown item `butter` in price.butter \
-                 (known: bread, flour, wheat, water, salt, logs, firewood, beer)",
+                 (known: bread, flour, wheat, water, salt, logs, firewood, beer, bran, pork, charcuterie)",
             ),
             (
                 "

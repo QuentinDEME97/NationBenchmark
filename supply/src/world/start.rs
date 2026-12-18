@@ -10,7 +10,8 @@ use super::genome::GeneRng;
 use super::nation::Nation;
 use super::people::Gender;
 
-/// A mill: 100 kg of wheat give about 78 kg of white flour, the rest is bran.
+/// A mill: 100 kg of wheat give about 78 kg of white flour, the rest is bran, which it
+/// sells apart (to the pig farms).
 fn mill(name: &str) -> Factory {
     Factory {
         name: name.to_string(),
@@ -146,6 +147,7 @@ fn create_companies(people: usize) -> Vec<Company> {
     let mut mills = Vec::new();
     for name in ["mill A", "mill B"] {
         let mut company = Company::new(mill(name), 0.60, 0.25 * people);
+        company.byproduct_market.price = 0.10; // a third of the price of wheat
         company.inventory.add(WHEAT, 500.0);
         company.inventory.add(FLOUR, 1.25 * people);
         mills.push(company);

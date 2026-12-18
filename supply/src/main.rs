@@ -285,7 +285,7 @@ fn print_year(nation: &Nation, report: &Report, year: Day) {
         prices.get(&FLOUR).copied().unwrap_or(0.0),
         prices.get(&WHEAT).copied().unwrap_or(0.0),
         prices.get(&FIREWOOD).copied().unwrap_or(0.0),
-        f64::from(report.evenings) / DAYS_PER_YEAR as f64, // evenings at the inn, a day
+        f64::from(report.evenings) / DAYS_PER_YEAR as f64, // evenings out, a day
         nation.open_companies(),
         nation.treasury.balance,
         nation.total_money(),

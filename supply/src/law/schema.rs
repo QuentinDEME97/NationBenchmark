@@ -198,8 +198,18 @@ impl Action {
 }
 
 /// Items whose price a law can read: `price.bread`.
-pub const ITEMS: [&str; 8] = [
-    "bread", "flour", "wheat", "water", "salt", "logs", "firewood", "beer",
+pub const ITEMS: [&str; 11] = [
+    "bread",
+    "flour",
+    "wheat",
+    "water",
+    "salt",
+    "logs",
+    "firewood",
+    "beer",
+    "bran",
+    "pork",
+    "charcuterie",
 ];
 
 /// Numbers about the whole nation: `nation.population`. The last five are statistics of

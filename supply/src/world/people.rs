@@ -3,7 +3,7 @@
 
 use rand::{Rng, rngs::StdRng};
 
-use super::economy::BankAccount;
+use super::economy::{BEER, BankAccount, CHARCUTERIE};
 use super::genome::{Genome, Trait};
 use crate::calendar::{DAYS_PER_YEAR, Day};
 
@@ -58,6 +58,37 @@ pub const OUTING_SPENDING_OFFSET: f64 = 0.4;
 // (a budget that does not pay it stays home), at most four
 pub const MIN_BEER_PER_EVENING: f64 = 0.25;
 pub const MAX_BEER_PER_EVENING: f64 = 1.0;
+// What a citizen eats of charcuterie in an evening, in kilos: 50 to 200 g. A kilo, about
+// 4 000 kcal (dry sausage), feeds 4 days, as a bread of a third of a kilo of flour, about
+// 1 200 kcal, feeds 1.2 (`BREAD_FOOD_DAYS`).
+pub const MIN_CHARCUTERIE_PER_EVENING: f64 = 0.05;
+pub const MAX_CHARCUTERIE_PER_EVENING: f64 = 0.2;
+pub const CHARCUTERIE_FOOD_DAYS: f64 = 4.0;
+
+/// Something an adult can treat themselves to in the evening: the least and the most of
+/// it in an evening, and the days of food a unit gives.
+pub struct Pleasure {
+    pub item: u32,
+    pub least: f64,
+    pub most: f64,
+    pub food_days: f64,
+}
+
+/// The pleasures of an evening out: beer at the inn, charcuterie.
+pub const PLEASURES: [Pleasure; 2] = [
+    Pleasure {
+        item: BEER,
+        least: MIN_BEER_PER_EVENING,
+        most: MAX_BEER_PER_EVENING,
+        food_days: 0.0,
+    },
+    Pleasure {
+        item: CHARCUTERIE,
+        least: MIN_CHARCUTERIE_PER_EVENING,
+        most: MAX_CHARCUTERIE_PER_EVENING,
+        food_days: CHARCUTERIE_FOOD_DAYS,
+    },
+];
 
 // Happiness settings: the daily score and how happiness follows it
 pub const HAPPINESS_DAYS: f64 = 30.0; // happiness follows the daily score over about a month
@@ -148,9 +179,13 @@ pub struct Citizen {
     pub cold: bool,
     /// Inherited at conception, never changes (see genome.rs). The laws do not see it.
     pub genome: Genome,
-    /// True if the citizen ate a bread today
+    /// True if the citizen ate a day's food today: a bread, or less bread after an evening
+    /// of charcuterie
     pub ate_today: bool,
-    /// True if the citizen spent the evening at the inn today
+    /// Days of food eaten last evening (charcuterie): it counts in the next day's food,
+    /// and the citizen buys only the part of a bread that is still missing
+    pub evening_food: f64,
+    /// True if the citizen treated themselves to a pleasure this evening
     pub went_out: bool,
     /// How well life goes, smoothed over about a month around the level of the Mood trait
     pub happiness: f64,
@@ -187,6 +222,7 @@ impl Citizen {
             cold: false,
             genome: Genome::default(),
             ate_today: false,
+            evening_food: 0.0,
             went_out: false,
             happiness: 0.0,
             grief: 0.0,
@@ -370,13 +406,22 @@ impl Citizen {
         self.hunger(today) < Hunger::Exhausted
     }
 
+    /// The part of a bread the citizen buys today: a whole one, or what is still missing
+    /// after last evening's charcuterie.
+    pub fn bread_wanted(&self) -> f64 {
+        (1.0 - self.evening_food / BREAD_FOOD_DAYS).max(0.0)
+    }
+
     /// Each day uses one day of food reserve. A bread gives a bit more than one day,
     /// so eating every day slowly rebuilds the reserve, and half rations slowly empty it.
-    pub fn live_one_day(&mut self, fed: bool) {
-        self.ate_today = fed;
+    /// `bread` is what the citizen ate of a bread today; last evening's food counts too.
+    pub fn live_one_day(&mut self, bread: f64) {
+        let food = bread * BREAD_FOOD_DAYS + self.evening_food;
+        self.evening_food = 0.0;
+        self.ate_today = food >= BREAD_FOOD_DAYS - 1e-9;
         self.food_reserve -= 1.0;
-        if fed {
-            self.food_reserve = (self.food_reserve + BREAD_FOOD_DAYS).min(FOOD_RESERVE_DAYS);
+        if food > 0.0 {
+            self.food_reserve = (self.food_reserve + food).min(FOOD_RESERVE_DAYS);
         }
     }
 }
@@ -520,7 +565,7 @@ mod tests {
     fn eating_every_day_keeps_the_reserve_full() {
         let mut citizen = Citizen::new(1, 0, Gender::Female);
         for _ in 0..100 {
-            citizen.live_one_day(true);
+            citizen.live_one_day(1.0);
         }
         assert_eq!(citizen.food_reserve, FOOD_RESERVE_DAYS);
     }
@@ -529,7 +574,7 @@ mod tests {
     fn eating_every_other_day_slowly_empties_the_reserve() {
         let mut citizen = Citizen::new(1, 0, Gender::Female);
         for day in 0..4 {
-            citizen.live_one_day(day % 2 == 1);
+            citizen.live_one_day(f64::from(day % 2));
         }
         // 4 days used, 2 breads eaten: 3 - 4 + 2.4 = 1.4
         let expected = FOOD_RESERVE_DAYS - 4.0 + 2.0 * BREAD_FOOD_DAYS;
@@ -541,7 +586,7 @@ mod tests {
     fn adult_without_bread(days: u32) -> Citizen {
         let mut citizen = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
         for _ in 0..days {
-            citizen.live_one_day(false);
+            citizen.live_one_day(0.0);
         }
         citizen
     }
@@ -564,7 +609,7 @@ mod tests {
     fn a_bread_a_day_slowly_makes_up_for_the_days_of_food_missing() {
         let mut citizen = adult_without_bread(3 + 8); // weak
         for _ in 0..6 {
-            citizen.live_one_day(true); // 0.2 of a day back each day
+            citizen.live_one_day(1.0); // 0.2 of a day back each day
         }
         assert!((citizen.food_reserve + 6.8).abs() < 1e-9);
         assert_eq!(citizen.hunger(0), Hunger::Thin);
@@ -736,6 +781,26 @@ mod tests {
         let mut citizen = Citizen::new(1, -30 * DAYS_PER_YEAR, Gender::Female);
         citizen.ate_today = true;
         citizen
+    }
+
+    #[test]
+    fn after_an_evening_of_charcuterie_a_citizen_buys_only_the_missing_part_of_a_bread() {
+        let mut citizen = adult();
+        // 200 g of charcuterie feed 0.8 of a day: two thirds of a bread
+        citizen.evening_food = MAX_CHARCUTERIE_PER_EVENING * CHARCUTERIE_FOOD_DAYS;
+        assert!((citizen.bread_wanted() - 1.0 / 3.0).abs() < 1e-9);
+
+        // With the third of a bread, the day is fed as with a whole one
+        citizen.live_one_day(1.0 / 3.0);
+        assert!(citizen.ate_today);
+        assert_eq!(citizen.food_reserve, FOOD_RESERVE_DAYS);
+        assert_eq!(citizen.evening_food, 0.0);
+        assert_eq!(citizen.bread_wanted(), 1.0);
+
+        // Without it, a third of a bread is a short day
+        citizen.live_one_day(1.0 / 3.0);
+        assert!(!citizen.ate_today);
+        assert!(citizen.food_reserve < FOOD_RESERVE_DAYS);
     }
 
     #[test]

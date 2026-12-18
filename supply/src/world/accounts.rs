@@ -12,14 +12,15 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use super::economy::{BEER, BREAD, FIREWOOD, WHEAT};
+use super::economy::{BEER, BREAD, CHARCUTERIE, FIREWOOD, WHEAT};
 use super::nation::Nation;
 use super::people::{Gender, Hunger, WOOD_PER_HOUSEHOLD, yearly_death_chance};
 use crate::calendar::{DAYS_PER_YEAR, WINTER_LENGTH};
 use crate::law::EntityRef;
 
 /// The goods households buy, in the order of the price index.
-const CONSUMER_GOODS: [u32; 3] = [BREAD, FIREWOOD, BEER];
+const CONSUMER_GOODS: [u32; 4] = [BREAD, FIREWOOD, BEER, CHARCUTERIE];
+const CHARCUTERIE_GOOD: usize = 3;
 
 /// The age groups of the life table: 0, 1 to 4, 5 to 9... 75 to 79, and 80 or more.
 const AGE_GROUPS: [u32; 18] = [
@@ -56,7 +57,7 @@ const POVERTY_LINE: f64 = 0.6;
 
 /// Every statistic the logs can read, as `nation.<name>`. Laws see only those that are
 /// also in the law vocabulary (`NATION_FIELDS`).
-pub const STATISTICS: [&str; 35] = [
+pub const STATISTICS: [&str; 36] = [
     "gdp",
     "real_gdp",
     "gdp_growth",
@@ -92,6 +93,7 @@ pub const STATISTICS: [&str; 35] = [
     "firm_creation_rate",
     "firm_failure_rate",
     "wheat_stock_days",
+    "meat_per_capita",
 ];
 
 /// The flows of the year so far, added up day by day.
@@ -99,8 +101,8 @@ pub const STATISTICS: [&str; 35] = [
 pub struct Accounts {
     /// What households bought of each consumer good: the quantity, and the money paid,
     /// VAT included
-    pub quantities: [f64; 3],
-    pub spending: [f64; 3],
+    pub quantities: [f64; CONSUMER_GOODS.len()],
+    pub spending: [f64; CONSUMER_GOODS.len()],
     /// The VAT in that money
     pub vat: f64,
     /// Wages paid to the citizens, owners included, and the owners' share of the profits
@@ -212,10 +214,13 @@ pub struct Statistics {
     pub firm_failure_rate: f64,
     /// Wheat in stock at the end of the year, in days of what the nation uses
     pub wheat_stock_days: f64,
+    /// Charcuterie the households bought in the year, in kilos per inhabitant (as the
+    /// FAO counts meat)
+    pub meat_per_capita: f64,
     /// For the next price index: the average price paid for each consumer good, and its
     /// share of household spending
-    pub consumer_prices: [f64; 3],
-    pub spending_shares: [f64; 3],
+    pub consumer_prices: [f64; CONSUMER_GOODS.len()],
+    pub spending_shares: [f64; CONSUMER_GOODS.len()],
 }
 
 impl Accounts {
@@ -431,6 +436,7 @@ impl Nation {
             .map(|company| company.inventory.get(WHEAT))
             .sum();
         s.wheat_stock_days = ratio(wheat, year.wheat_bought / days);
+        s.meat_per_capita = ratio(year.quantities[CHARCUTERIE_GOOD], population);
 
         // The next year starts from the inventories of today, and nobody has earned anything
         self.statistics = s;
@@ -480,6 +486,7 @@ impl Nation {
             "firm_creation_rate" => s.firm_creation_rate,
             "firm_failure_rate" => s.firm_failure_rate,
             "wheat_stock_days" => s.wheat_stock_days,
+            "meat_per_capita" => s.meat_per_capita,
             _ => 0.0,
         }
     }
@@ -599,7 +606,7 @@ fn mother_group(age: u32) -> Option<usize> {
 
 /// How much the prices moved since last year: each good's price change, weighted by its
 /// share of last year's spending. A good bought neither year keeps its price.
-fn price_change(last: &[f64; 3], now: &[f64; 3], weights: &[f64; 3]) -> f64 {
+fn price_change(last: &[f64], now: &[f64], weights: &[f64]) -> f64 {
     let mut change = 0.0;
     let mut weight = 0.0;
     for good in 0..last.len() {
@@ -769,6 +776,17 @@ mod tests {
         assert!((year_2.inflation - 0.1).abs() < 1e-9);
         assert!((year_2.real_gdp - 730.0).abs() < 1e-9);
         assert!(year_2.gdp_growth.abs() < 1e-9);
+    }
+
+    #[test]
+    fn charcuterie_counts_in_gdp_and_in_the_meat_each_inhabitant_eats() {
+        let mut nation = two_singles();
+        year_of_bread(&mut nation, 2.0, 1.0);
+        nation.accounts.count_purchase(CHARCUTERIE, 10.0, 3.0, 0.0);
+        nation.close_year();
+
+        assert!((nation.statistics.gdp - 760.0).abs() < 1e-9);
+        assert!((nation.statistics.meat_per_capita - 5.0).abs() < 1e-9);
     }
 
     #[test]

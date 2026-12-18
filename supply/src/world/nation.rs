@@ -1,20 +1,20 @@
 //! The nation: its citizens, its companies, the State's treasury, and one day of life.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use rand::{Rng, rngs::StdRng, seq::IndexedRandom, seq::SliceRandom};
 
 use super::accounts::{Accounts, Statistics};
 use super::economy::{
-    BEER, BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
+    BREAD, BankAccount, Company, FIREWOOD, INPUT_STOCK_DAYS, MIN_MARGIN, PRICE_DOWN_REFUSED,
     WAGE_DOWN, WAGE_UP, WHEAT, spoils_overnight,
 };
 use super::finance::Rates;
 use super::genome::{GeneRng, Genome, Trait};
 use super::people::{
     BREASTFEEDING_DAYS, COUPLE_CHANCE_PER_DAY, Citizen, GRIEF_PARENT, GRIEF_PARTNER_OR_CHILD,
-    Gender, Hunger, MAX_BEER_PER_EVENING, MIN_BEER_PER_EVENING, PREGNANCY_DAYS, Pregnancy,
-    WOOD_PER_HOUSEHOLD, can_form_couple, daily_conception_chance,
+    Gender, Hunger, PLEASURES, PREGNANCY_DAYS, Pregnancy, WOOD_PER_HOUSEHOLD, can_form_couple,
+    daily_conception_chance,
 };
 use crate::calendar::{DAYS_PER_YEAR, Day, WINTER_LENGTH, is_winter};
 use crate::law::{Action, EntityRef, Legislation};
@@ -57,6 +57,10 @@ pub struct Nation {
     pub statistics: Statistics,
     /// The flows of the last years closed, for the demography (see `DEMOGRAPHY_YEARS`)
     pub past_years: VecDeque<Accounts>,
+    /// What buyers wanted today of goods that nobody makes, by item: an entrepreneur may
+    /// found the trade that makes them (see enterprise.rs). A citizen counts the most
+    /// they would have had, a company what its plan uses in a day.
+    pub unserved: BTreeMap<u32, f64>,
 }
 
 /// What happened during a period: a day, a year, the time between two lines of a log.
@@ -69,7 +73,8 @@ pub struct Report {
     /// Deaths of citizens who were cold that day
     pub cold: u32,
     pub couples: u32,
-    /// Evenings spent at the inn: one for each citizen who drank there
+    /// Evenings out: one for each citizen who treated themselves to a pleasure (beer at
+    /// the inn, charcuterie)
     pub evenings: u32,
     /// Companies founded by citizens, and private companies closed for good
     pub founded: u32,
@@ -165,11 +170,21 @@ impl Nation {
             .collect()
     }
 
-    /// The companies that make this item, cheapest first. Those that ask about the same
+    /// The open companies that sell this item: as what they make, or as their by-product
+    /// (the mills' bran).
+    fn sellers_of(&self, item: u32) -> Vec<usize> {
+        let sells =
+            |company: &Company| company.output() == item || company.byproduct() == Some(item);
+        (0..self.companies.len())
+            .filter(|&c| !self.companies[c].closed && sells(&self.companies[c]))
+            .collect()
+    }
+
+    /// The companies that sell this item, cheapest first. Those that ask about the same
     /// price as the cheapest (see `SAME_PRICE`) come first, in random order.
     fn sellers_by_price(&self, item: u32, rng: &mut StdRng) -> Vec<usize> {
-        let price = |seller: usize| self.companies[seller].price;
-        let mut sellers = self.producers_of(item);
+        let price = |seller: usize| self.companies[seller].price_of(item);
+        let mut sellers = self.sellers_of(item);
         sellers.sort_by(|&a, &b| price(a).total_cmp(&price(b)));
         if let Some(&cheapest) = sellers.first() {
             let same_price = sellers
@@ -206,18 +221,23 @@ impl Nation {
 
     /// Current price of each item, by item id. With several makers, the average of
     /// their prices, weighted by what each plans to make (a maker that plans nothing
-    /// does not count); if none plans anything, the lowest price.
+    /// does not count); if none plans anything, the lowest price. A by-product counts
+    /// with the plan of its maker's main output.
     pub fn prices(&self) -> HashMap<u32, f64> {
         // For each item: the sum of price × plan, the sum of plans, the lowest price
         let mut sums: HashMap<u32, (f64, f64, f64)> = HashMap::new();
+        let mut add = |item: u32, price: f64, plan: f64| {
+            let sum = sums.entry(item).or_insert((0.0, 0.0, f64::INFINITY));
+            sum.0 += price * plan;
+            sum.1 += plan;
+            sum.2 = sum.2.min(price);
+        };
         let selling = |company: &&Company| !company.is_bank() && !company.closed;
         for company in self.companies.iter().filter(selling) {
-            let sum = sums
-                .entry(company.output())
-                .or_insert((0.0, 0.0, f64::INFINITY));
-            sum.0 += company.price * company.planned_output;
-            sum.1 += company.planned_output;
-            sum.2 = sum.2.min(company.price);
+            add(company.output(), company.price, company.planned_output);
+            if let Some(item) = company.byproduct() {
+                add(item, company.byproduct_market.price, company.planned_output);
+            }
         }
         sums.into_iter()
             .map(|(item, (weighted, plans, lowest))| {
@@ -314,6 +334,7 @@ impl Nation {
         for company in &mut self.companies {
             company.start_day();
         }
+        self.unserved.clear();
         for citizen in &mut self.citizens {
             citizen.age_other_income();
         }
@@ -575,7 +596,9 @@ impl Nation {
 
     /// Each company buys the inputs it needs for the next few days of work, in whole
     /// batches: from the cheapest seller that has some, then from the next one. If all
-    /// are sold out, the cheapest one notes the missed sale, so that it makes more.
+    /// are sold out, the cheapest one notes the missed sale, so that it makes more. If
+    /// nobody makes an input, what the company's plan uses of it in a day is noted, for
+    /// the entrepreneurs.
     fn buy_inputs(&mut self, rng: &mut StdRng) {
         for buyer in 0..self.companies.len() {
             let recipe = self.companies[buyer].recipe().clone();
@@ -595,8 +618,13 @@ impl Nation {
                     .filter(|&seller| seller != buyer)
                     .collect();
                 let mut need = qty * batches - self.companies[buyer].inventory.get(*item);
+                if sellers.is_empty() && need > 0.0 {
+                    let per_day = qty * self.companies[buyer].planned_output / recipe.net_output();
+                    *self.unserved.entry(*item).or_insert(0.0) += per_day;
+                    continue;
+                }
                 for &seller in &sellers {
-                    if need > 0.0 && self.companies[seller].for_sale() > 0.0 {
+                    if need > 0.0 && self.companies[seller].for_sale_of(*item) > 0.0 {
                         need -= self.buy_from(buyer, seller, *item, need);
                     }
                 }
@@ -612,8 +640,8 @@ impl Nation {
     /// One company buys up to `wanted` units from another, and borrows what it lacks
     /// to pay for what the seller has. Returns the quantity bought.
     fn buy_from(&mut self, buyer: usize, seller: usize, item: u32, wanted: f64) -> f64 {
-        let price = self.companies[seller].price;
-        let cost = wanted.min(self.companies[seller].for_sale()) * price;
+        let price = self.companies[seller].price_of(item);
+        let cost = wanted.min(self.companies[seller].for_sale_of(item)) * price;
         let lacking = cost - self.companies[buyer].bank_account.balance;
         if lacking > 0.0 {
             self.lend(buyer, lacking);
@@ -623,8 +651,12 @@ impl Nation {
         // we take the buyer's money out for the sale, then put it back.
         let mut wallet = std::mem::take(&mut self.companies[buyer].bank_account);
         let affordable = (wallet.balance / price).floor();
-        let bought =
-            self.companies[seller].sell(wanted.min(affordable), &mut wallet, f64::INFINITY);
+        let seller = &mut self.companies[seller];
+        let bought = if item == seller.output() {
+            seller.sell(wanted.min(affordable), &mut wallet, f64::INFINITY)
+        } else {
+            seller.sell_byproduct(wanted.min(affordable), &mut wallet)
+        };
         self.companies[buyer].bank_account = wallet;
         self.companies[buyer].inventory.add(item, bought);
         self.companies[buyer].work_cost += bought * price; // what its goods will cost
@@ -659,6 +691,7 @@ impl Nation {
 
     /// Every citizen tries to buy one bread, in random order (otherwise the same people
     /// would always find the shops empty), at the cheapest bakery that still has some.
+    /// After an evening of charcuterie, they buy only the part of a bread still missing.
     /// Returns the sales taxes collected, law by law.
     fn buy_bread(&mut self, legislation: &Legislation, rng: &mut StdRng) -> Vec<f64> {
         let bakeries = self.sellers_by_price(BREAD, rng);
@@ -682,12 +715,18 @@ impl Nation {
             };
             let payer = self.payer_index(index, &index_by_id);
 
+            let wanted = eater.bread_wanted();
             let mut sold = 0.0;
-            if let Some(shop) = self.shop_for(&bakeries, rng) {
+            let shop = if wanted > 0.0 {
+                self.shop_for(&bakeries, rng)
+            } else {
+                None
+            };
+            if let Some(shop) = shop {
                 let tax: f64 = taxes[shop].iter().sum();
                 let price = self.companies[bakeries[shop]].price + tax;
                 sold = self.companies[bakeries[shop]].sell_taxed(
-                    1.0,
+                    wanted,
                     &mut self.citizens[payer].bank_account,
                     max_price,
                     tax,
@@ -698,7 +737,7 @@ impl Nation {
                 }
                 self.accounts.count_purchase(BREAD, sold, price, tax);
             }
-            self.citizens[index].live_one_day(sold >= 1.0);
+            self.citizens[index].live_one_day(sold);
         }
         collected
     }
@@ -776,23 +815,34 @@ impl Nation {
         collected
     }
 
-    /// In the evening, every adult whose outing budget pays at least a demi of beer goes to
-    /// the inn, in random order, and drinks what the budget pays, up to a litre. Children
-    /// stay home, and so do the stingy. Returns the sales taxes collected, law by law, and
-    /// the number of evenings spent at the inn.
+    /// In the evening, every adult with an outing budget treats themselves to a pleasure,
+    /// in random order. Each one lines up the pleasures in an order drawn for the evening,
+    /// and takes the first one for sale whose least (a demi of beer, 50 g of charcuterie)
+    /// the budget pays: as much as the budget pays, up to the most of it. A pleasure that
+    /// nobody makes is noted, for the entrepreneurs (see enterprise.rs). Charcuterie feeds:
+    /// it counts in the next day's food. Children stay home, and so do the stingy. Returns
+    /// the sales taxes collected, law by law, and the number of evenings out.
     fn go_out(&mut self, legislation: &Legislation, rng: &mut StdRng) -> (Vec<f64>, u32) {
         for citizen in &mut self.citizens {
             citizen.went_out = false;
         }
         let today = self.day;
         let bread_price = self.bread_price();
-        let inns = self.sellers_by_price(BEER, rng);
 
-        // The tax the law adds to the price of a litre of beer today, law by law, at each inn
-        let taxes: Vec<Vec<f64>> = inns
-            .iter()
-            .map(|&inn| legislation.sales_taxes(self, EntityRef::Company(inn)))
-            .collect();
+        // For each pleasure, its sellers, and the tax the law adds to the price of a unit at
+        // each of them today, law by law
+        let mut sellers = Vec::new();
+        let mut taxes: Vec<Vec<Vec<f64>>> = Vec::new();
+        for pleasure in &PLEASURES {
+            let shops = self.sellers_by_price(pleasure.item, rng);
+            taxes.push(
+                shops
+                    .iter()
+                    .map(|&shop| legislation.sales_taxes(self, EntityRef::Company(shop)))
+                    .collect(),
+            );
+            sellers.push(shops);
+        }
         let mut collected = vec![0.0; legislation.laws.len()];
         let mut evenings = 0;
 
@@ -802,25 +852,38 @@ impl Nation {
             if !citizen.is_adult(today) || budget <= 0.0 {
                 continue;
             }
-            if let Some(shop) = self.shop_for(&inns, rng) {
-                let tax: f64 = taxes[shop].iter().sum();
-                let litre = self.companies[inns[shop]].price + tax;
-                // As much as the budget pays, up to the most one drinks in an evening. A
-                // budget that does not pay a demi finds the beer too expensive.
-                let sold = self.companies[inns[shop]].sell_taxed(
-                    (budget / litre).min(MAX_BEER_PER_EVENING),
+            let mut wishes: Vec<usize> = (0..PLEASURES.len()).collect();
+            wishes.shuffle(rng);
+            for p in wishes {
+                let pleasure = &PLEASURES[p];
+                let Some(shop) = self.shop_for(&sellers[p], rng) else {
+                    // Nobody makes it: an entrepreneur may see who wanted it
+                    *self.unserved.entry(pleasure.item).or_insert(0.0) += pleasure.most;
+                    continue;
+                };
+                let tax: f64 = taxes[p][shop].iter().sum();
+                let seller = sellers[p][shop];
+                let price = self.companies[seller].price + tax;
+                // As much as the budget pays, up to the most of it. A budget that does not
+                // pay the least finds it too expensive.
+                let sold = self.companies[seller].sell_taxed(
+                    (budget / price).min(pleasure.most),
                     &mut self.citizens[index].bank_account,
-                    budget / MIN_BEER_PER_EVENING,
+                    budget / pleasure.least,
                     tax,
                     &mut self.treasury,
                 );
-                for (total, tax) in collected.iter_mut().zip(&taxes[shop]) {
+                for (total, tax) in collected.iter_mut().zip(&taxes[p][shop]) {
                     *total += tax * sold;
                 }
-                self.accounts.count_purchase(BEER, sold, litre, tax);
+                self.accounts
+                    .count_purchase(pleasure.item, sold, price, tax);
                 if sold > 0.0 {
-                    self.citizens[index].went_out = true;
+                    let citizen = &mut self.citizens[index];
+                    citizen.went_out = true;
+                    citizen.evening_food += sold * pleasure.food_days;
                     evenings += 1;
+                    break;
                 }
             }
         }
@@ -1140,10 +1203,13 @@ mod tests {
 
     use super::*;
     use crate::world::economy::{
-        COMPANY_START_MONEY, FLOUR, Factory, LOGS, Recipe, START_WAGE, WATER, WHEAT,
+        BEER, BRAN, CHARCUTERIE, COMPANY_START_MONEY, FLOUR, Factory, LOGS, PORK, Recipe, SALT,
+        START_WAGE, WATER, WHEAT,
     };
     use crate::world::finance::{Loan, Rates};
+    use crate::world::people::{FOOD_RESERVE_DAYS, MAX_CHARCUTERIE_PER_EVENING};
     use crate::world::start::create_nation;
+    use crate::world::trades::{charcuterie, pig_farm};
 
     fn rng() -> StdRng {
         StdRng::seed_from_u64(1)
@@ -1853,6 +1919,95 @@ mod tests {
             assert!(!citizen.went_out);
             assert_eq!(citizen.bank_account.balance, 100.0);
         }
+    }
+
+    #[test]
+    fn an_adult_who_wants_what_nobody_sells_notes_it_and_takes_another_pleasure() {
+        let mut nation = nation_with_couple(); // each spares about 0.7 an evening
+        nation.companies.push(inn_company()); // beer, but nobody makes charcuterie
+        nation.companies[1].inventory.add(BEER, 100.0);
+        let mut rng = rng();
+
+        for _ in 0..10 {
+            let (_, evenings) = nation.go_out(&Legislation::none(), &mut rng);
+            assert_eq!(evenings, 2); // they still go to the inn
+        }
+        // On the evenings when charcuterie came first, the 200 g each would have had are
+        // noted, for the entrepreneurs
+        let wished = nation.unserved[&CHARCUTERIE] / MAX_CHARCUTERIE_PER_EVENING;
+        assert!(wished >= 1.0);
+        assert!((wished - wished.round()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_evening_of_charcuterie_feeds_and_the_next_bread_is_smaller() {
+        let mut nation = nation_with_couple(); // bread at 1.0; each spares 0.7 this evening
+        let mut shop = Company::new(charcuterie(), 2.0, 1.0); // 2.0 a kilo
+        shop.inventory.add(CHARCUTERIE, 10.0);
+        nation.companies.push(shop);
+
+        let (_, evenings) = nation.go_out(&Legislation::none(), &mut rng());
+
+        // 0.7 would pay 350 g: each stops at 200 g, which feed 0.8 of a day
+        assert_eq!(evenings, 2);
+        assert!((nation.companies[1].inventory.get(CHARCUTERIE) - 9.6).abs() < 1e-9);
+        assert!((nation.citizens[0].bank_account.balance - 99.6).abs() < 1e-9);
+        assert!((nation.citizens[0].evening_food - 0.8).abs() < 1e-9);
+
+        // The next morning, each buys a third of a bread, and is fed all the same
+        nation.companies[0].inventory.add(BREAD, 10.0);
+        nation.buy_bread(&Legislation::none(), &mut rng());
+        assert!((nation.companies[0].inventory.get(BREAD) - (10.0 - 2.0 / 3.0)).abs() < 1e-9);
+        for citizen in &nation.citizens {
+            assert!(citizen.ate_today);
+            assert_eq!(citizen.food_reserve, FOOD_RESERVE_DAYS);
+        }
+    }
+
+    #[test]
+    fn a_pig_farm_buys_the_bran_that_a_mill_sells_apart() {
+        let mut nation = Nation::new(1, "Test");
+        let recipe = Recipe {
+            inputs: vec![(WHEAT, 500.0)],
+            outputs: vec![(FLOUR, 390.0), (BRAN, 100.0)],
+            labor: 1.0,
+            days: 1,
+            season: None,
+        };
+        let factory = Factory {
+            name: "mill".to_string(),
+            recipes: vec![recipe],
+        };
+        let mut mill = Company::new(factory, 0.6, 0.0);
+        mill.byproduct_market.price = 0.1;
+        mill.inventory.add(BRAN, 800.0);
+        nation.companies.push(mill);
+        let mut farm = Company::new(pig_farm(), 1.0, 10.0); // 10 kg of pork a day planned
+        farm.inventory.add(WATER, 10_000.0);
+        nation.companies.push(farm);
+
+        nation.buy_inputs(&mut rng());
+
+        // Three days of its plan, in whole pigs: one pig, 500 kg of bran at 0.1
+        assert_eq!(nation.companies[1].inventory.get(BRAN), 500.0);
+        assert_eq!(nation.companies[0].inventory.get(BRAN), 300.0);
+        let money = |c: usize| nation.companies[c].bank_account.balance;
+        assert!((money(0) - (COMPANY_START_MONEY + 50.0)).abs() < 1e-9);
+        assert!((money(1) - (COMPANY_START_MONEY - 50.0)).abs() < 1e-9);
+        assert_eq!(nation.prices()[&BRAN], 0.1);
+    }
+
+    #[test]
+    fn a_company_that_finds_no_seller_for_an_input_notes_what_its_plan_uses_a_day() {
+        let mut nation = Nation::new(1, "Test");
+        nation.companies.push(Company::new(charcuterie(), 2.0, 7.0)); // 7 kg a day planned
+
+        nation.buy_inputs(&mut rng());
+
+        // Nobody raises pigs nor gathers salt: 7 kg of charcuterie a day take 10 kg of
+        // pork and 600 g of salt
+        assert!((nation.unserved[&PORK] - 10.0).abs() < 1e-9);
+        assert!((nation.unserved[&SALT] - 0.6).abs() < 1e-9);
     }
 
     // ---------- Births ----------

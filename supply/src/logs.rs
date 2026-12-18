@@ -19,7 +19,7 @@
 //! The columns use the names of the laws: `nation.<name>`, `price.<item>`,
 //! `State.<name>`, and `<company name>.<name>` (what `self.<name>` gives in a rule about
 //! that company). Eleven names count what happened since the previous line: `births`,
-//! `deaths`, `starved`, `cold`, `couples`, `evenings` (evenings spent at the inn),
+//! `deaths`, `starved`, `cold`, `couples`, `evenings` (evenings out: beer, charcuterie),
 //! `founded` and `closed` (companies founded by citizens, and closed for good),
 //! `abandoned` (owners who left a company that could not pay them), `taken_over` and
 //! `merged` (companies without owner taken over by an entrepreneur, or merged into a
@@ -486,7 +486,7 @@ columns:
         assert_eq!(
             error("columns: [price.cake]"),
             "`price.cake`: unknown name `cake` (known: bread, flour, wheat, water, salt, logs, \
-             firewood, beer)"
+             firewood, beer, bran, pork, charcuterie)"
         );
         assert_eq!(
             error("columns: [bakery C.price]"),
